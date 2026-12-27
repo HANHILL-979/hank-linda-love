@@ -5,8 +5,8 @@ shots/
 .DS_Store
 *.local
 
-# 截图临时文件
-*.png
+# 截图临时文件（仅项目根目录；public/ 下的 PWA 图标需入库）
+/*.png
 
 # 临时生成脚本
 .icon_gen.js
