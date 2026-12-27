@@ -154,6 +154,28 @@ async function fetchNewMessages() {
   }
 }
 
+// ---- 回填缓存里的图片占位 ----
+// 大 dataURL 不进 localStorage（防缓存爆仓），启动时按 id 精准取回真实图片；
+// 只请求占位那几条，不额外全量拉取，增量同步策略保持不变。
+async function rehydratePlaceholders() {
+  try {
+    const placeholders = messages.value.filter((m) => m.id != null && m.content === '[图片]')
+    if (placeholders.length === 0) return
+    const ids = placeholders.map((m) => m.id)
+    const { data, error } = await supabase.from('messages').select('*').in('id', ids)
+    if (error) return
+    ;(data || []).forEach((m) => {
+      if (typeof m.content === 'string' && m.content.startsWith('data:image')) {
+        const idx = messages.value.findIndex((x) => x.id === m.id && x.content === '[图片]')
+        if (idx > -1) messages.value.splice(idx, 1, normalizeMessage(m))
+      }
+    })
+    scrollToBottom()
+  } catch (e) {
+    console.warn('图片占位回填失败', e)
+  }
+}
+
 // ---- 上滑加载历史（每页 20 条） ----
 async function getMoreHistory() {
   if (isLoadingHistory.value || isHistoryOver.value || messages.value.length === 0) return
@@ -374,6 +396,7 @@ watch(
     if (v) {
       activeTouch()
       fetchNewMessages()
+      rehydratePlaceholders()
       scrollToBottom()
     }
   }
@@ -385,6 +408,7 @@ onMounted(() => {
   loadFromLocal()
   activeTouch()
   fetchNewMessages()
+  rehydratePlaceholders()
   startPolling()
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', onViewportResize)
