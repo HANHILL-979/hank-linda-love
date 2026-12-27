@@ -3,7 +3,6 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { showToast, showDialog, showImagePreview } from 'vant'
 import { supabase } from '../supabase'
 import { identity, identityProfiles, displayName, nameOf } from '../identity'
-import { theme } from '../theme'
 import { getTimestamp, formatMomentTime } from '../utils/time'
 import { pickAndCompress } from '../utils/image'
 import { triggerBirthdayEffect } from '../utils/birthday'
@@ -45,7 +44,8 @@ const showCommentModal = ref(false)
 const commentTarget = ref(null)
 const commentText = ref('')
 
-const themeClass = computed(() => (theme.value === 'male' ? 'theme-male' : 'theme-female'))
+// 男女统一使用同一套治愈系朋友圈样式，仅身份头像与昵称按账号区分
+const themeClass = computed(() => 'theme-female')
 const myName = computed(() => displayName.value)
 const myAvatar = computed(() => identityProfiles[identity.value].img)
 
@@ -404,75 +404,39 @@ onUnmounted(() => {
 
 <template>
   <div class="moment-page" :class="themeClass" @click="closeMenu">
-    <!-- 女性视角头部 -->
-    <template v-if="theme !== 'male'">
-      <div class="hero">
-        <div class="hero-overlay"></div>
-        <div class="hero-inner">
-          <div class="hero-copy">
-            <span class="eyebrow">Exclusive Love Space</span>
-            <span class="title">朋友圈</span>
-            <span class="subtitle">把每天的心动，都认真收进这一页</span>
-          </div>
-          <div class="hero-card">
-            <span class="hero-name">{{ myName }}</span>
-            <img class="hero-avatar" :src="myAvatar" alt="" />
-            <div class="publish-btn" @click.stop="showPublishModal = true">发动态</div>
-          </div>
+    <!-- 男女统一头部 -->
+    <div class="hero">
+      <div class="hero-overlay"></div>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <span class="eyebrow">Exclusive Love Space</span>
+          <span class="title">朋友圈</span>
+          <span class="subtitle">把每天的心动，都认真收进这一页</span>
+        </div>
+        <div class="hero-card">
+          <span class="hero-name">{{ myName }}</span>
+          <img class="hero-avatar" :src="myAvatar" alt="" />
+          <div class="publish-btn" @click.stop="showPublishModal = true">发动态</div>
         </div>
       </div>
+    </div>
 
-      <div class="summary-strip">
-        <div class="summary-item">
-          <span class="summary-value">{{ displayList.length }}</span>
-          <span class="summary-label">动态</span>
-        </div>
-        <div class="summary-divider"></div>
-        <div class="summary-item">
-          <span class="summary-value">0</span>
-          <span class="summary-label">置顶</span>
-        </div>
-        <div class="summary-divider"></div>
-        <div class="summary-item">
-          <span class="summary-value">{{ myName }}</span>
-          <span class="summary-label">当前身份</span>
-        </div>
+    <div class="summary-strip">
+      <div class="summary-item">
+        <span class="summary-value">{{ displayList.length }}</span>
+        <span class="summary-label">动态</span>
       </div>
-    </template>
-
-    <!-- 男性视角头部 -->
-    <template v-else>
-      <div class="male-hero">
-        <div class="male-copy">
-          <span class="male-eyebrow">我们的朋友圈</span>
-          <span class="male-title">专属小宇宙</span>
-          <span class="male-subtitle">记录我们的每一个瞬间</span>
-        </div>
-        <div class="male-profile">
-          <img class="male-avatar" :src="myAvatar" alt="" />
-          <div class="male-profile-text">
-            <span class="male-name">{{ myName }}</span>
-            <span class="male-role">{{ identity === 'user_a' ? 'linda' : 'hank' }}</span>
-          </div>
-          <div class="publish-btn male-publish" @click.stop="showPublishModal = true">发布</div>
-        </div>
+      <div class="summary-divider"></div>
+      <div class="summary-item">
+        <span class="summary-value">0</span>
+        <span class="summary-label">置顶</span>
       </div>
-
-      <div class="male-stats">
-        <div class="stat-card">
-          <span class="stat-label">动态</span>
-          <span class="stat-value">{{ displayList.length }}</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">置顶</span>
-          <span class="stat-value">0</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">我的身份</span>
-          <span class="stat-value">{{ myName }}</span>
-        </div>
+      <div class="summary-divider"></div>
+      <div class="summary-item">
+        <span class="summary-value">{{ myName }}</span>
+        <span class="summary-label">当前身份</span>
       </div>
-    </template>
+    </div>
 
     <!-- 数据库未初始化提示 -->
     <div v-if="tableMissing" class="missing-tip">
@@ -480,137 +444,37 @@ onUnmounted(() => {
     </div>
 
     <!-- 动态列表 -->
-    <div class="moments-list scroll-area" :class="{ 'male-list': theme === 'male' }">
-      <!-- 女性视角卡片 -->
-      <template v-if="theme !== 'male'">
-        <div
-          v-for="(item, index) in displayList"
-          :key="item._id || 'moment_' + index"
-          class="moment-card"
-          :style="{ '--i': index }"
-        >
-          <img class="item-avatar" :src="item.userAvatar" alt="" />
-          <div class="moment-body">
-            <div class="moment-head">
-              <span class="item-name">{{ item.userName }}</span>
-              <span class="item-time">{{ item.time }}</span>
-            </div>
-            <span class="item-text">{{ item.content }}</span>
-
-            <img
-              v-if="item.image"
-              class="item-image-single"
-              :src="item.image"
-              alt=""
-              @click.stop="previewLocal(item.image)"
-            />
-
-            <template v-if="item.images && item.images.length > 0">
-              <img
-                v-if="item.images.length === 1"
-                class="item-image-single"
-                :src="item.images[0]"
-                alt=""
-                @click.stop="previewCloud(item.images, 0)"
-              />
-              <div v-else class="img-grid">
-                <img
-                  v-for="(img, idx) in item.images"
-                  :key="idx"
-                  :src="img"
-                  alt=""
-                  class="grid-img"
-                  @click.stop="previewCloud(item.images, idx)"
-                />
-              </div>
-            </template>
-
-            <div class="item-footer">
-              <div v-if="(item.likes && item.likes.length > 0) || (item.comments && item.comments.length > 0)" class="interaction-box">
-                <div v-if="item.likes && item.likes.length > 0" class="likes-row">
-                  <span class="like-icon">❤️</span>
-                  <span class="like-names">{{ item.likes.join('、') }}</span>
-                </div>
-                <div v-if="item.likes && item.likes.length > 0 && item.comments && item.comments.length > 0" class="line"></div>
-                <div v-if="item.comments && item.comments.length > 0" class="comments-list">
-                  <div
-                    v-for="(comment, cIdx) in item.comments"
-                    :key="cIdx"
-                    class="comment-row"
-                    @touchstart="onCommentPressStart(item, comment)"
-                    @touchend="onCommentPressEnd"
-                    @contextmenu.prevent
-                  >
-                    <span class="comment-user">{{ comment.nickname }}：</span>
-                    <span class="comment-text">{{ comment.content }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div v-if="item._id" class="action-area" @click.stop>
-                <div class="action-btn" @click="toggleMenu(item._id)">
-                  <span class="dots">...</span>
-                </div>
-                <div class="pop-menu" :class="{ show: activeMenuId === item._id }">
-                  <div class="menu-item" @click="toggleLike(item)">
-                    <span class="menu-icon">{{ isLiked(item.likes) ? '❤️' : '🤍' }}</span>
-                    <span>{{ isLiked(item.likes) ? '取消' : '点赞' }}</span>
-                  </div>
-                  <div class="menu-item" @click="showCommentInput(item)">
-                    <span class="menu-icon">💬</span><span>评论</span>
-                  </div>
-                  <div class="menu-item delete-item" @click="deleteCloudPost(item._id)">
-                    <span class="menu-icon">🗑️</span><span>删除</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+    <div class="moments-list scroll-area">
+      <div
+        v-for="(item, index) in displayList"
+        :key="item._id || 'moment_' + index"
+        class="moment-card"
+        :style="{ '--i': index }"
+      >
+        <img class="item-avatar" :src="item.userAvatar" alt="" />
+        <div class="moment-body">
+          <div class="moment-head">
+            <span class="item-name">{{ item.userName }}</span>
+            <span class="item-time">{{ item.time }}</span>
           </div>
-        </div>
-      </template>
-
-      <!-- 男性视角卡片 -->
-      <template v-else>
-        <div
-          v-for="(item, index) in displayList"
-          :key="item._id || 'moment_' + index"
-          class="moment-card male-card"
-          :style="{ '--i': index }"
-        >
-          <div class="male-card-head">
-            <div class="male-identity">
-              <img class="item-avatar" :src="item.userAvatar" alt="" />
-              <div class="identity-text">
-                <span class="item-name">{{ item.userName }}</span>
-                <span class="item-time">{{ item.time }}</span>
-              </div>
-            </div>
-
-            <div v-if="item._id" class="action-area" @click.stop>
-              <div class="action-btn" @click="toggleMenu(item._id)">
-                <span class="dots">···</span>
-              </div>
-              <div class="pop-menu" :class="{ show: activeMenuId === item._id }">
-                <div class="menu-item" @click="toggleLike(item)">
-                  <span class="menu-icon">{{ isLiked(item.likes) ? '❤️' : '🤍' }}</span>
-                  <span>{{ isLiked(item.likes) ? '取消' : '点赞' }}</span>
-                </div>
-                <div class="menu-item" @click="showCommentInput(item)">
-                  <span class="menu-icon">💬</span><span>评论</span>
-                </div>
-                <div class="menu-item delete-item" @click="deleteCloudPost(item._id)">
-                  <span class="menu-icon">🗑️</span><span>删除</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <span class="item-text">{{ item.content }}</span>
 
-          <img v-if="item.image" class="item-image-single" :src="item.image" alt="" @click.stop="previewLocal(item.image)" />
+          <img
+            v-if="item.image"
+            class="item-image-single"
+            :src="item.image"
+            alt=""
+            @click.stop="previewLocal(item.image)"
+          />
 
           <template v-if="item.images && item.images.length > 0">
-            <img v-if="item.images.length === 1" class="item-image-single" :src="item.images[0]" alt="" @click.stop="previewCloud(item.images, 0)" />
+            <img
+              v-if="item.images.length === 1"
+              class="item-image-single"
+              :src="item.images[0]"
+              alt=""
+              @click.stop="previewCloud(item.images, 0)"
+            />
             <div v-else class="img-grid">
               <img
                 v-for="(img, idx) in item.images"
@@ -644,9 +508,27 @@ onUnmounted(() => {
                 </div>
               </div>
             </div>
+
+            <div v-if="item._id" class="action-area" @click.stop>
+              <div class="action-btn" @click="toggleMenu(item._id)">
+                <span class="dots">...</span>
+              </div>
+              <div class="pop-menu" :class="{ show: activeMenuId === item._id }">
+                <div class="menu-item" @click="toggleLike(item)">
+                  <span class="menu-icon">{{ isLiked(item.likes) ? '❤️' : '🤍' }}</span>
+                  <span>{{ isLiked(item.likes) ? '取消' : '点赞' }}</span>
+                </div>
+                <div class="menu-item" @click="showCommentInput(item)">
+                  <span class="menu-icon">💬</span><span>评论</span>
+                </div>
+                <div class="menu-item delete-item" @click="deleteCloudPost(item._id)">
+                  <span class="menu-icon">🗑️</span><span>删除</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      </template>
+      </div>
     </div>
 
     <!-- 悬浮发布按钮 -->
@@ -700,12 +582,6 @@ onUnmounted(() => {
   background:
     linear-gradient(180deg, rgba(10, 10, 15, 0.25) 0%, rgba(10, 10, 15, 0.40) 50%, rgba(10, 10, 15, 0.55) 100%),
     url('/female-bg.jpg') center / cover no-repeat;
-}
-.theme-male {
-  background: var(--ios-bg);
-}
-.theme-male::before {
-  content: none; /* iOS 风格：无网格装饰线 */
 }
 .moment-page > *:not(.modal-mask):not(.fab-btn) {
   position: relative;
@@ -801,44 +677,6 @@ onUnmounted(() => {
 .theme-female .summary-divider { width: 1px; align-self: stretch; background: rgba(138, 125, 166, 0.14); }
 
 /* 男性视角 hero（iOS 大标题风） */
-.theme-male .male-hero {
-  margin: 16px 16px 14px;
-  padding: 18px;
-  border-radius: 16px;
-  background: var(--ios-surface);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  position: relative;
-  overflow: hidden;
-  animation: heroRise 0.5s cubic-bezier(0.23, 1, 0.32, 1) both;
-  flex-shrink: 0;
-}
-.theme-male .male-hero::after {
-  content: none; /* 去掉扫描线动画 */
-}
-.theme-male .male-copy { display: flex; flex-direction: column; gap: 6px; }
-.theme-male .male-eyebrow { font-size: 11px; color: var(--ios-text-2); }
-.theme-male .male-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--ios-text); }
-.theme-male .male-subtitle { font-size: 12px; color: var(--ios-text-2); }
-.theme-male .male-profile { margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.theme-male .male-avatar { width: 54px; height: 54px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); object-fit: cover; }
-.theme-male .male-profile-text { display: flex; flex-direction: column; gap: 4px; }
-.theme-male .male-name { font-size: 14px; font-weight: 700; color: var(--ios-text); }
-.theme-male .male-role { font-size: 11px; color: var(--ios-text-2); }
-.theme-male .publish-btn.male-publish {
-  margin-left: auto;
-  padding: 7px 14px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #ffffff;
-  background: var(--ios-accent);
-  cursor: pointer;
-}
-.theme-male .male-stats { margin: 0 16px 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; animation: heroRise 0.5s cubic-bezier(0.23, 1, 0.32, 1) 0.08s both; flex-shrink: 0; }
-.theme-male .stat-card { padding: 12px 8px; border-radius: var(--ios-radius); background: var(--ios-surface); border: 1px solid rgba(255, 255, 255, 0.14); text-align: center; }
-.theme-male .stat-label { display: block; font-size: 11px; color: var(--ios-text-2); }
-.theme-male .stat-value { display: block; margin-top: 4px; font-size: 17px; font-weight: 700; color: var(--ios-text); }
 
 /* 列表 */
 .moments-list { padding: 0 16px 90px; flex: 1; min-height: 0; }
@@ -878,7 +716,6 @@ onUnmounted(() => {
   white-space: pre-wrap;
 }
 .theme-female .item-text { color: #3f3657; }
-.theme-male .item-text { font-size: 15px; color: var(--ios-text); line-height: 1.6; }
 
 .theme-female .item-image-single { width: 100%; height: auto; border-radius: 18px; display: block; margin-bottom: 10px; box-shadow: 0 10px 18px rgba(71, 52, 96, 0.1); }
 .theme-female .img-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
@@ -955,42 +792,6 @@ onUnmounted(() => {
 .theme-female .comment-text { color: #3f3657; }
 
 /* 男性视角卡片（iOS 分组列表风） */
-.theme-male .moment-card {
-  padding: 16px;
-  margin-bottom: 14px;
-  border-radius: 16px;
-  background: var(--ios-surface);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
-.theme-male .male-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
-.theme-male .male-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.theme-male .identity-text { display: flex; flex-direction: column; gap: 4px; }
-.theme-male .item-avatar { width: 44px; height: 44px; border-radius: 12px; background-color: var(--ios-surface-2); object-fit: cover; }
-.theme-male .item-name { font-size: 15px; font-weight: 600; color: var(--ios-text); }
-.theme-male .item-time { font-size: 11px; color: var(--ios-text-2); display: inline-block; width: fit-content; }
-.theme-male .item-image-single { width: 100%; height: auto; border-radius: 12px; display: block; margin-bottom: 10px; }
-.theme-male .img-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.theme-male .grid-img { width: calc((100% - 12px) / 3); aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
-.theme-male .item-footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.theme-male .action-btn {
-  background: transparent;
-  padding: 0 8px;
-  border-radius: 999px;
-  color: var(--ios-text-2);
-  font-weight: 600;
-  font-size: 14px;
-  line-height: 22px;
-  height: 22px;
-  cursor: pointer;
-}
-.theme-male .pop-menu { background: var(--ios-surface-2); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
-.theme-male .menu-item { font-size: 13px; color: var(--ios-text); }
-.theme-male .menu-item:active { background: rgba(120, 120, 128, 0.24); border-radius: 8px; }
-.theme-male .interaction-box { background: var(--ios-surface-2); padding: 10px 12px; border-radius: 12px; margin-bottom: 10px; font-size: 13px; flex: 1; min-width: 0; }
-.theme-male .likes-row { color: var(--ios-accent); font-weight: 600; font-size: 13px; margin-bottom: 6px; display: flex; align-items: center; flex-wrap: wrap; }
-.theme-male .comment-user { color: var(--ios-accent); font-weight: 600; }
-.theme-male .comment-text { color: var(--ios-text); }
 
 /* 悬浮按钮 */
 .fab-btn {
@@ -1007,7 +808,6 @@ onUnmounted(() => {
   cursor: pointer;
 }
 .theme-female .fab-btn { background: linear-gradient(135deg, #ff8ab2 0%, #7b5cdd 100%); border-radius: 50%; box-shadow: 0 14px 28px rgba(123, 92, 221, 0.28); }
-.theme-male .fab-btn { background: var(--ios-accent); border-radius: 50%; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
 
 /* 数据库未就绪提示 */
 .missing-tip {
@@ -1020,7 +820,6 @@ onUnmounted(() => {
   border: 1px solid rgba(255, 180, 84, 0.4);
   color: #b8860b;
 }
-.theme-male .missing-tip { background: rgba(255, 159, 10, 0.12); border-color: rgba(255, 159, 10, 0.35); color: var(--ios-orange); }
 
 /* 发布弹窗 */
 .modal-mask {
@@ -1035,10 +834,8 @@ onUnmounted(() => {
 }
 .modal-box { width: 100%; padding: 20px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .theme-female .modal-box { background: rgba(255, 255, 255, 0.94); border-radius: 26px; box-shadow: 0 20px 45px rgba(24, 15, 48, 0.24); }
-.theme-male .modal-box { background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 16px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.3); }
 .modal-title { font-size: 18px; font-weight: 800; margin-bottom: 14px; display: block; text-align: center; }
 .theme-female .modal-title { color: #2f2545; }
-.theme-male .modal-title { color: var(--ios-text); }
 .input-text {
   width: 100%;
   height: 96px;
@@ -1051,12 +848,10 @@ onUnmounted(() => {
   resize: none;
 }
 .theme-female .input-text { border-radius: 18px; background: #f8f5ff; color: #2f2545; }
-.theme-male .input-text { border-radius: 12px; background: var(--ios-fill); color: var(--ios-text); border: none; }
 .upload-area { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .img-wrap { width: 68px; height: 68px; position: relative; }
 .thumb { width: 100%; height: 100%; object-fit: cover; }
 .theme-female .thumb { border-radius: 16px; }
-.theme-male .thumb { border-radius: 10px; }
 .thumb-close {
   position: absolute;
   top: -6px;
@@ -1073,14 +868,10 @@ onUnmounted(() => {
 }
 .add-btn { width: 68px; height: 68px; font-size: 30px; display: flex; justify-content: center; align-items: center; cursor: pointer; }
 .theme-female .add-btn { border-radius: 16px; border: 1px dashed rgba(123, 92, 221, 0.3); color: #7b5cdd; background: rgba(123, 92, 221, 0.06); }
-.theme-male .add-btn { border-radius: 12px; border: none; color: var(--ios-accent); background: var(--ios-fill); }
 .modal-btns { display: flex; gap: 12px; }
 .btn { flex: 1; font-size: 15px; height: 42px; line-height: 42px; border-radius: 999px; border: none; cursor: pointer; }
-.theme-male .btn { border-radius: 999px; }
 .theme-female .cancel { background: #f2eff8; color: #483a6f; }
-.theme-male .cancel { background: var(--ios-surface-2); color: var(--ios-text); }
 .theme-female .submit { background: linear-gradient(135deg, #ff8ab2 0%, #7b5cdd 100%); color: white; }
-.theme-male .submit { background: var(--ios-accent); color: #ffffff; font-weight: 600; }
 
 /* 评论输入 */
 .comment-input-wrap { padding: 16px; }
@@ -1095,19 +886,15 @@ onUnmounted(() => {
   outline: none;
   resize: none;
 }
-.theme-male .comment-input { background: var(--ios-fill); border-color: transparent; color: var(--ios-text); }
 
 /* 无障碍：系统开启“减弱动态效果”时，仅保留淡入、关闭位移与扫光 */
 @media (prefers-reduced-motion: reduce) {
   .moment-card,
   .theme-female .hero,
-  .theme-female .summary-strip,
-  .theme-male .male-hero,
-  .theme-male .male-stats {
+  .theme-female .summary-strip {
     animation: cardFade 0.3s ease-out both;
     animation-delay: 0s;
   }
-  .theme-male .male-hero::after { animation: none; }
   .pop-menu { transition: opacity 0.16s ease-out; }
 }
 @keyframes cardFade {
