@@ -590,9 +590,21 @@ onUnmounted(() => {
   -webkit-backdrop-filter: blur(28px) saturate(150%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
+/* 顶部额外深色渐变：只压暗标题区，保证大标题可读，下方卡片保持通透 */
+.moment-page::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 200px;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(10, 8, 20, 0.55) 0%, rgba(10, 8, 20, 0.18) 70%, transparent 100%);
+  pointer-events: none;
+}
 .moment-page > *:not(.page-glass):not(.modal-mask):not(.fab-btn) {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 @keyframes heroRise {
