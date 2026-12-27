@@ -379,7 +379,11 @@ onUnmounted(() => {
 /* 底部导航：macOS Dock / iPadOS 悬浮长轨，功能块沿轨道横向排列 */
 .app-tabbar {
   flex-shrink: 0;
-  margin: 0 16px max(12px, env(safe-area-inset-bottom));
+  /* iPadOS Dock 悬浮长轨：宽度自适应父容器减去左右外边距，左右对称居中、不溢出 */
+  box-sizing: border-box;
+  width: auto;
+  align-self: center;
+  margin: 0 12px max(12px, env(safe-area-inset-bottom));
   height: 64px;
   padding: 0 8px;
   border-radius: 26px;
