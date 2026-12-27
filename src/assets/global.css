@@ -158,6 +158,16 @@ body {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
+/* 隐藏原生滚动条，保持 iOS 沉浸式观感（仍可滚动） */
+.scroll-area::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+.scroll-area {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
 
 /* 彻底隐藏 Netlify 注入的右下角悬浮水印、挂件与徽章 */
 iframe[data-netlify-drawer],

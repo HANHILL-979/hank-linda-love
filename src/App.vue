@@ -394,15 +394,19 @@ onUnmounted(() => {
 }
 .theme-female .app-tabbar :deep(.van-tabbar-item) {
   color: rgba(255, 255, 255, 0.7);
+  background: transparent;
 }
 .theme-female .app-tabbar :deep(.van-tabbar-item--active) {
   color: #ffffff;
+  background: transparent;
 }
 .theme-male .app-tabbar :deep(.van-tabbar-item) {
   color: rgba(255, 255, 255, 0.72);
+  background: transparent;
 }
 .theme-male .app-tabbar :deep(.van-tabbar-item--active) {
   color: #ffffff;
+  background: transparent;
 }
 .tab-icon {
   font-size: 20px;
