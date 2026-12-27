@@ -4,3 +4,6 @@ shots/
 .workbuddy/
 .DS_Store
 *.local
+
+# 截图临时文件
+*.png
