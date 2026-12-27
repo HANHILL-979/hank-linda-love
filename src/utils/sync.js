@@ -1,6 +1,7 @@
 // 数据库迁移/切换后的一次性缓存重置标记：
 // 保证各页面重新做一次全量初始化，之后走本地缓存 + 增量拉取（只拉新信息）
-const MIGRATION_KEY = 'hloveL_sync_version_v1'
+// v2：清理聊天缓存里残留的测试图片占位（[图片] / 破图 dataURL），并配合 iMessage 新版 UI 全量重建
+const MIGRATION_KEY = 'hloveL_sync_version_v2'
 const DATA_KEYS = [
   'chat_history_cache',
   'moments_cache',

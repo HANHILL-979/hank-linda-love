@@ -406,15 +406,12 @@ onUnmounted(() => {
 
 <template>
   <div class="chat-room" :class="themeClass" :style="backgroundStyle" @click="activeTouch">
-    <div class="ambient ambient-one"></div>
-    <div class="ambient ambient-two"></div>
-
-    <!-- 顶栏（男女统一） -->
+    <!-- 顶栏（iOS 导航栏风格，男女统一） -->
     <div class="top-bar" @touchstart="handleTopBarLongPress" @touchend="handleTouchEnd" @contextmenu.prevent>
-      <div>
-        <span class="top-eyebrow">Private Channel</span>
+      <img class="top-avatar" :src="identityProfiles[identity]?.img" alt="" />
+      <div class="top-center">
         <span class="top-title">秘密基地</span>
-        <span class="top-subtitle">只属于你我的小宇宙</span>
+        <span class="top-subtitle">iMessage</span>
       </div>
       <!-- 点击右上角胶囊切换身份 -->
       <div class="top-chip" @click.stop="emit('switch-role')">{{ messages.length }} 条心跳</div>
@@ -466,16 +463,16 @@ onUnmounted(() => {
       <van-button size="small" type="warning" plain round @click="retry">重试</van-button>
     </div>
 
-    <!-- 底部输入栏 -->
-    <div class="footer glass-footer">
-      <div class="icon-btn" @click="changeWallpaper" aria-label="更换背景">
+    <!-- 底部输入栏（iMessage 工具栏） -->
+    <div class="footer im-footer">
+      <div class="round-icon-btn" @click="changeWallpaper" aria-label="更换背景">
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="9"></circle>
           <path d="M3.5 9.5 9 4.8c1.2-.9 3-.6 3.6.7l.4.9"></path>
           <circle cx="17.5" cy="6.5" r="1.6"></circle>
         </svg>
       </div>
-      <div class="icon-btn" @click="chooseImage" aria-label="发送照片">
+      <div class="round-icon-btn" @click="chooseImage" aria-label="发送照片">
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="16" rx="3"></rect>
           <circle cx="8.5" cy="9.5" r="1.5"></circle>
@@ -486,7 +483,7 @@ onUnmounted(() => {
       <input
         v-model="input"
         class="input-box"
-        placeholder="偷偷说句情话..."
+        placeholder="iMessage"
         maxlength="500"
         @keyup.enter="send"
         @focus="activeTouch"
@@ -496,9 +493,13 @@ onUnmounted(() => {
         class="send-btn"
         :class="{ 'btn-active': input.length > 0 && !sending }"
         :style="{ opacity: sending ? 0.6 : 1 }"
+        aria-label="发送"
         @click="send"
       >
-        {{ sending ? '发送中...' : '发送' }}
+        <svg class="send-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19V5"></path>
+          <path d="m6 11 6-6 6 6"></path>
+        </svg>
       </div>
     </div>
   </div>
@@ -516,45 +517,37 @@ onUnmounted(() => {
 }
 .chat-room > * { position: relative; z-index: 1; }
 .chat-room.theme-female {
-  font-family: "ZCOOL XiaoWei", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  color: #4b3046;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  color: #1c1c1e;
 }
 
-.ambient {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(36px);
-  opacity: 0.5;
-  pointer-events: none;
-  z-index: 0;
-}
-.ambient-one { width: 240px; height: 240px; right: -70px; top: 40px; background: rgba(255, 183, 197, 0.32); }
-.ambient-two { width: 260px; height: 260px; left: -90px; bottom: 140px; background: rgba(255, 217, 61, 0.22); }
-
-/* 顶栏 */
+/* 顶栏（iOS 导航栏） */
 .top-bar {
   position: relative;
   z-index: 2;
-  padding: 16px 18px 12px;
+  padding: 10px 14px;
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: center;
   flex-shrink: 0;
   user-select: none;
+  background: rgba(250, 250, 250, 0.92);
+  border-bottom: 0.5px solid rgba(60, 60, 67, 0.18);
 }
-.top-eyebrow { display: block; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.7; margin-bottom: 6px; }
-.top-title { display: block; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
-.top-subtitle { display: block; font-size: 12px; opacity: 0.78; margin-top: 6px; }
+.top-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(0, 0, 0, 0.06); flex-shrink: 0; }
+.top-center { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.top-title { display: block; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: #1c1c1e; }
+.top-subtitle { display: block; font-size: 11px; color: #8e8e93; }
 .top-chip {
-  padding: 8px 14px;
+  padding: 6px 12px;
   border-radius: 999px;
   font-size: 12px;
   cursor: pointer;
+  background: #0a84ff;
+  color: #fff;
+  border: none;
+  flex-shrink: 0;
 }
-.theme-female .top-eyebrow { color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
-.theme-female .top-title { color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
-.theme-female .top-subtitle { color: rgba(255, 255, 255, 0.9); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
-.theme-female .top-chip { background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.3); color: #fff; }
 
 /* 消息列表 */
 .chat-list {
@@ -579,14 +572,14 @@ onUnmounted(() => {
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-.message-row { display: flex; margin-bottom: 18px; width: 100%; align-items: flex-end; }
+.message-row { display: flex; margin-bottom: 14px; width: 100%; align-items: flex-end; }
 .self { justify-content: flex-end; }
 .avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 6px 16px rgba(8, 5, 19, 0.22);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 6px rgba(8, 5, 19, 0.18);
   flex-shrink: 0;
   object-fit: cover;
   background: #fff;
@@ -596,33 +589,42 @@ onUnmounted(() => {
 
 .content-box { max-width: 72%; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; }
 .self .content-box { align-items: flex-end; }
-.nickname { font-size: 11px; margin-bottom: 6px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); margin-left: 4px; margin-right: 4px; color: rgba(255, 255, 255, 0.9); }
+.nickname { font-size: 11px; margin-bottom: 5px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); margin-left: 4px; margin-right: 4px; color: rgba(255, 255, 255, 0.95); }
 
+/* iMessage 风格气泡：自己 iOS 蓝、对方 systemGray6 灰；融化角模拟原生小尾巴 */
 .bubble {
-  padding: 12px 15px;
-  font-size: 15px;
-  word-break: break-all;
-  line-height: 1.7;
+  padding: 10px 14px;
+  font-size: 16px;
+  font-weight: 500;
+  word-break: break-word;
+  line-height: 1.4;
   position: relative;
-  box-shadow: 0 6px 16px rgba(8, 5, 19, 0.16);
 }
 .bubble-text { display: block; white-space: pre-wrap; }
-.bubble-time { display: block; margin-top: 8px; font-size: 10px; opacity: 0.65; text-align: right; }
-.left-bubble { background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.6); color: #3f3657; border-radius: 20px 20px 20px 8px; }
-.right-bubble {
-  background: linear-gradient(135deg, #ff8ab2 0%, #7b5cdd 100%);
-  border: none;
-  color: #fff;
-  border-radius: 20px 20px 8px 20px;
-  box-shadow: 0 6px 16px rgba(123, 92, 221, 0.32);
+.bubble-time { display: block; margin-top: 6px; font-size: 10px; text-align: right; }
+.left-bubble {
+  background: #e9e9eb;
+  color: #1c1c1e;
+  border-radius: 20px 20px 20px 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
+.right-bubble {
+  background: #0a84ff;
+  color: #ffffff;
+  border-radius: 20px 20px 6px 20px;
+  box-shadow: 0 1px 2px rgba(10, 132, 255, 0.28);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
+}
+.left-bubble .bubble-time { color: rgba(28, 28, 30, 0.45); }
+.right-bubble .bubble-time { color: rgba(255, 255, 255, 0.78); }
 
 .img-bubble {
-  max-width: 176px;
+  max-width: 200px;
+  max-height: 260px;
   display: block;
-  border-radius: 18px;
-  border: 2px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.2);
+  border-radius: 16px;
+  border: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   cursor: pointer;
 }
 
@@ -649,59 +651,64 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-/* 底部输入栏 */
+/* 底部输入栏（iMessage 工具栏：半透明纯色，不模糊） */
 .footer {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  gap: 8px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
   flex-shrink: 0;
   position: relative;
   z-index: 2;
 }
-.glass-footer {
-  background: rgba(0, 0, 0, 0.18);
-  border-top: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.14);
+.im-footer {
+  background: rgba(250, 250, 250, 0.94);
+  border-top: 0.5px solid rgba(60, 60, 67, 0.18);
 }
 
-.icon-btn { font-size: 22px; transition: transform 0.1s; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25)); flex-shrink: 0; cursor: pointer; color: #fff; display: flex; align-items: center; justify-content: center; }
-.icon-btn:active { transform: scale(0.85); }
-.icon-svg { width: 24px; height: 24px; display: block; }
+.round-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8e8e93;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.round-icon-btn:active { background: rgba(0, 0, 0, 0.06); }
+.icon-svg { width: 22px; height: 22px; display: block; }
 
 .input-box {
   flex: 1;
-  height: 42px;
-  padding: 0 16px;
-  font-size: 15px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  height: 36px;
+  padding: 0 14px;
+  font-size: 16px; /* iOS 下小于 16px 会触发聚焦自动缩放 */
+  border: 1px solid #d1d1d6;
   outline: none;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.08);
   min-width: 0;
-  background: rgba(255, 255, 255, 0.92);
-  border-radius: 22px;
-  color: #4b3046;
+  background: #ffffff;
+  border-radius: 18px;
+  color: #1c1c1e;
 }
-.input-box::placeholder { color: rgba(75, 48, 70, 0.45); }
+.input-box::placeholder { color: #8e8e93; }
 
 .send-btn {
-  padding: 0 16px;
-  height: 42px;
-  line-height: 42px;
-  font-size: 14px;
-  font-weight: 700;
-  transition: background-color 0.2s ease-out, color 0.2s ease-out, box-shadow 0.2s ease-out;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #c7c7cc;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
-  background: rgba(0, 0, 0, 0.18);
-  color: #fff;
-  border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  transition: background-color 0.2s ease-out, transform 0.1s;
 }
-.send-btn.btn-active {
-  background: linear-gradient(135deg, #ff8ab2 0%, #7b5cdd 100%);
-  color: #fff;
-  border: none;
-  box-shadow: 0 8px 18px rgba(123, 92, 221, 0.32);
-}
+.send-btn.btn-active { background: #0a84ff; }
+.send-btn:active { transform: scale(0.9); }
+.send-svg { width: 20px; height: 20px; display: block; }
 </style>
