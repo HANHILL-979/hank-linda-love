@@ -203,8 +203,8 @@ onUnmounted(() => {
     <div v-if="showBirthdayCake" class="birthday-cake-overlay" @click="showBirthdayCake = false">
       <div class="cake-container">
         <img class="birthday-photo" src="/female-bg.jpg" alt="" />
-        <div class="cake-text">王树雅，祝你20岁生日快乐</div>
-        <div class="cake-subtext">Happy 20th Birthday!</div>
+        <div class="cake-text">漂亮宝贝小瓷</div>
+        <div class="cake-subtext">HloveL</div>
       </div>
     </div>
   </div>
