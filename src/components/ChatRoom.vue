@@ -3,7 +3,6 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { showToast, showDialog, showImagePreview } from 'vant'
 import { supabase } from '../supabase'
 import { identity, identityProfiles, nameOf } from '../identity'
-import { theme } from '../theme'
 import { formatTime, getTimestamp } from '../utils/time'
 import { pickImages, compressImage, isImageContent, vibrate } from '../utils/image'
 
@@ -28,7 +27,8 @@ let lastActionTime = 0
 let lastSentAt = 0
 let saveTimer = null
 
-const themeClass = computed(() => (theme.value === 'male' ? 'theme-male' : 'theme-female'))
+// 男女统一使用 linda 的治愈系 UI，不再区分 male/female 双主题
+const themeClass = computed(() => 'theme-female')
 
 // 壁纸背景：默认使用内置生日合影图，用户自定义壁纸时覆盖
 const DEFAULT_BG = '/static/photo-birthday.jpg'
@@ -263,7 +263,7 @@ function retry() {
   doSend(failedContent.value)
 }
 
-// ---- 发送图片（压缩后以 dataURL 存入 content） ----
+// ---- 发送图片（压缩后以 dataURL 存入 content；数据库 content 为 text 可存，但为流畅体验压缩到较小体积） ----
 async function chooseImage() {
   if (sending.value) return
   activeTouch()
@@ -272,16 +272,18 @@ async function chooseImage() {
   sending.value = true
   showToast({ message: '发送中...', duration: 0, forbidClick: true })
   try {
-    const dataUrl = await compressImage(files[0], 1080, 0.75)
+    // 聊天图片用更小的尺寸/质量，保证秒传与流畅显示
+    const dataUrl = await compressImage(files[0], 720, 0.7)
     const { data, error } = await supabase
       .from('messages')
       .insert([{ sender: identity.value, content: dataUrl }])
       .select()
     if (error) throw error
     if (data && data[0]) appendMessage(data[0])
+    showToast('图片已发送')
   } catch (e) {
     console.error('图片发送失败', e)
-    showToast('上传失败，请重试')
+    showToast('图片发送失败，请重试')
   } finally {
     sending.value = false
     showToast.clear && showToast.clear()
@@ -407,25 +409,15 @@ onUnmounted(() => {
     <div class="ambient ambient-one"></div>
     <div class="ambient ambient-two"></div>
 
-    <!-- 顶栏（双主题） -->
+    <!-- 顶栏（男女统一） -->
     <div class="top-bar" @touchstart="handleTopBarLongPress" @touchend="handleTouchEnd" @contextmenu.prevent>
-      <template v-if="theme !== 'male'">
-        <div>
-          <span class="top-eyebrow">Private Channel</span>
-          <span class="top-title">秘密基地</span>
-          <span class="top-subtitle">只属于你我的小宇宙</span>
-        </div>
-        <!-- 点击右上角胶囊切换身份 -->
-        <div class="top-chip" @click.stop="emit('switch-role')">{{ messages.length }} 条心跳</div>
-      </template>
-      <template v-else>
-        <div>
-          <span class="top-eyebrow">私密频道</span>
-          <span class="top-title">秘密基地</span>
-          <span class="top-subtitle">共 {{ messages.length }} 条消息</span>
-        </div>
-        <div class="top-chip" @click.stop="emit('switch-role')">在线</div>
-      </template>
+      <div>
+        <span class="top-eyebrow">Private Channel</span>
+        <span class="top-title">秘密基地</span>
+        <span class="top-subtitle">只属于你我的小宇宙</span>
+      </div>
+      <!-- 点击右上角胶囊切换身份 -->
+      <div class="top-chip" @click.stop="emit('switch-role')">{{ messages.length }} 条心跳</div>
     </div>
 
     <!-- 消息列表 -->
@@ -476,8 +468,20 @@ onUnmounted(() => {
 
     <!-- 底部输入栏 -->
     <div class="footer glass-footer">
-      <div class="icon-btn" @click="changeWallpaper">🌌</div>
-      <div class="icon-btn" @click="chooseImage">🖼️</div>
+      <div class="icon-btn" @click="changeWallpaper" aria-label="更换背景">
+        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M3.5 9.5 9 4.8c1.2-.9 3-.6 3.6.7l.4.9"></path>
+          <circle cx="17.5" cy="6.5" r="1.6"></circle>
+        </svg>
+      </div>
+      <div class="icon-btn" @click="chooseImage" aria-label="发送照片">
+        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+          <circle cx="8.5" cy="9.5" r="1.5"></circle>
+          <path d="m3.5 17 5-5 3.5 3.5 2-2 6.5 6"></path>
+        </svg>
+      </div>
 
       <input
         v-model="input"
@@ -515,13 +519,6 @@ onUnmounted(() => {
   font-family: "ZCOOL XiaoWei", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   color: #4b3046;
 }
-.chat-room.theme-male {
-  font-family: inherit; /* 跟随全局 iOS 系统字体 */
-  color: var(--ios-text);
-}
-.chat-room.theme-male::after {
-  content: none; /* iOS 风格：无扫描线动画 */
-}
 
 .ambient {
   position: absolute;
@@ -531,10 +528,8 @@ onUnmounted(() => {
   pointer-events: none;
   z-index: 0;
 }
-.theme-female .ambient-one { width: 240px; height: 240px; right: -70px; top: 40px; background: rgba(255, 183, 197, 0.32); }
-.theme-female .ambient-two { width: 260px; height: 260px; left: -90px; bottom: 140px; background: rgba(255, 217, 61, 0.22); }
-.theme-male .ambient-one { width: 260px; height: 260px; right: -80px; top: 30px; background: rgba(10, 132, 255, 0.1); }
-.theme-male .ambient-two { width: 240px; height: 240px; left: -70px; bottom: 120px; background: rgba(120, 120, 128, 0.1); }
+.ambient-one { width: 240px; height: 240px; right: -70px; top: 40px; background: rgba(255, 183, 197, 0.32); }
+.ambient-two { width: 260px; height: 260px; left: -90px; bottom: 140px; background: rgba(255, 217, 61, 0.22); }
 
 /* 顶栏 */
 .top-bar {
@@ -560,7 +555,6 @@ onUnmounted(() => {
 .theme-female .top-title { color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
 .theme-female .top-subtitle { color: rgba(255, 255, 255, 0.9); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
 .theme-female .top-chip { background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.3); color: #fff; }
-.theme-male .top-chip { background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.24); color: rgba(255, 255, 255, 0.9); border-radius: 999px; }
 
 /* 消息列表 */
 .chat-list {
@@ -590,59 +584,47 @@ onUnmounted(() => {
 .avatar {
   width: 44px;
   height: 44px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 10px 18px rgba(8, 5, 19, 0.2);
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 16px rgba(8, 5, 19, 0.22);
   flex-shrink: 0;
   object-fit: cover;
   background: #fff;
 }
-.theme-male .avatar { border-radius: 50%; border: none; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3); }
 .left-avatar { margin-right: 12px; }
 .right-avatar { margin-left: 12px; }
 
 .content-box { max-width: 72%; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; }
 .self .content-box { align-items: flex-end; }
-.nickname { font-size: 11px; margin-bottom: 6px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); margin-left: 4px; margin-right: 4px; }
-.theme-female .nickname { color: rgba(255, 255, 255, 0.82); }
-.theme-male .nickname { color: var(--ios-text-2); text-shadow: none; }
+.nickname { font-size: 11px; margin-bottom: 6px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); margin-left: 4px; margin-right: 4px; color: rgba(255, 255, 255, 0.9); }
 
 .bubble {
   padding: 12px 15px;
   font-size: 15px;
   word-break: break-all;
   line-height: 1.7;
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14);
   position: relative;
+  box-shadow: 0 6px 16px rgba(8, 5, 19, 0.16);
 }
 .bubble-text { display: block; white-space: pre-wrap; }
-.bubble-time { display: block; margin-top: 8px; font-size: 10px; opacity: 0.7; text-align: right; }
-.theme-female .left-bubble { background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(255, 255, 255, 0.4); color: #3f3657; border-radius: 20px 20px 20px 8px; }
-.theme-female .right-bubble {
+.bubble-time { display: block; margin-top: 8px; font-size: 10px; opacity: 0.65; text-align: right; }
+.left-bubble { background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(255, 255, 255, 0.6); color: #3f3657; border-radius: 20px 20px 20px 8px; }
+.right-bubble {
   background: linear-gradient(135deg, #ff8ab2 0%, #7b5cdd 100%);
   border: none;
   color: #fff;
   border-radius: 20px 20px 8px 20px;
-  box-shadow: 0 6px 16px rgba(123, 92, 221, 0.3);
-}
-.theme-male .left-bubble { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; border-radius: 20px 20px 20px 6px; border: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); }
-.theme-male .right-bubble {
-  background: var(--ios-accent);
-  color: #ffffff;
-  border-radius: 20px 20px 6px 20px;
-  border: none;
-  box-shadow: 0 4px 14px rgba(10, 132, 255, 0.35);
+  box-shadow: 0 6px 16px rgba(123, 92, 221, 0.32);
 }
 
 .img-bubble {
   max-width: 176px;
   display: block;
   border-radius: 18px;
-  border: 2px solid rgba(255, 255, 255, 0.72);
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.2);
   cursor: pointer;
 }
-.theme-male .img-bubble { border-radius: 16px; border: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); }
 
 .bottom-spacer { height: 20px; }
 
@@ -678,29 +660,29 @@ onUnmounted(() => {
   z-index: 2;
 }
 .glass-footer {
+  background: rgba(0, 0, 0, 0.18);
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.14);
 }
-.theme-female .glass-footer { background: rgba(0, 0, 0, 0.18); border-top: 1px solid rgba(255, 255, 255, 0.22); }
-.theme-male .glass-footer { background: rgba(0, 0, 0, 0.18); border-top: 0.5px solid rgba(255, 255, 255, 0.2); box-shadow: none; }
 
-.icon-btn { font-size: 22px; transition: transform 0.1s; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25)); flex-shrink: 0; cursor: pointer; }
-.theme-female .icon-btn { color: #fff; }
-.theme-male .icon-btn { color: var(--ios-text-2); filter: none; }
+.icon-btn { font-size: 22px; transition: transform 0.1s; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25)); flex-shrink: 0; cursor: pointer; color: #fff; display: flex; align-items: center; justify-content: center; }
 .icon-btn:active { transform: scale(0.85); }
+.icon-svg { width: 24px; height: 24px; display: block; }
 
 .input-box {
   flex: 1;
   height: 42px;
   padding: 0 16px;
   font-size: 15px;
-  border: 1px solid transparent;
+  border: 1px solid rgba(255, 255, 255, 0.5);
   outline: none;
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.08);
   min-width: 0;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 22px;
+  color: #4b3046;
 }
-.theme-female .input-box { background: rgba(255, 255, 255, 0.92); border-radius: 22px; color: #4b3046; border-color: rgba(255, 255, 255, 0.5); }
-.theme-female .input-box::placeholder { color: rgba(75, 48, 70, 0.45); }
-.theme-male .input-box { background: rgba(255, 255, 255, 0.9); border-radius: 999px; color: #1c1c1e; border-color: transparent; box-shadow: none; }
+.input-box::placeholder { color: rgba(75, 48, 70, 0.45); }
 
 .send-btn {
   padding: 0 16px;
@@ -708,21 +690,18 @@ onUnmounted(() => {
   line-height: 42px;
   font-size: 14px;
   font-weight: 700;
-  transition: background-color 0.2s ease-out, color 0.2s ease-out;
+  transition: background-color 0.2s ease-out, color 0.2s ease-out, box-shadow 0.2s ease-out;
   flex-shrink: 0;
   cursor: pointer;
+  background: rgba(0, 0, 0, 0.18);
+  color: #fff;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
 }
-.theme-female .send-btn { background: rgba(0, 0, 0, 0.18); color: #fff; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.28); }
-.theme-male .send-btn { background: transparent; color: var(--ios-accent); border-radius: 999px; border: none; font-weight: 600; }
-.theme-female .send-btn.btn-active {
+.send-btn.btn-active {
   background: linear-gradient(135deg, #ff8ab2 0%, #7b5cdd 100%);
   color: #fff;
   border: none;
   box-shadow: 0 8px 18px rgba(123, 92, 221, 0.32);
-}
-.theme-male .send-btn.btn-active {
-  background: var(--ios-accent);
-  color: #ffffff;
-  box-shadow: none;
 }
 </style>
