@@ -7,3 +7,6 @@ shots/
 
 # 截图临时文件
 *.png
+
+# 临时生成脚本
+.icon_gen.js
