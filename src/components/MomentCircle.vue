@@ -49,13 +49,13 @@ const themeClass = computed(() => (theme.value === 'male' ? 'theme-male' : 'them
 const myName = computed(() => displayName.value)
 const myAvatar = computed(() => identityProfiles[identity.value].img)
 
-// 内置示例动态（仅保留生日合照一张）
+// 内置示例动态
 const staticList = [
   {
     userName: 'linda',
     userAvatar: '/static/photo8.jpg',
-    content: "what a glorious day,it's futuristic  glimpse,Happy Birthday!!!",
-    image: '/static/photo-birthday.jpg',
+    content: 'hello,小瓷，很高兴见到你',
+    image: '/static/hello-xiaoci.jpg',
     create_time: new Date('2025/11/25 10:00:00').getTime(),
   },
 ]
