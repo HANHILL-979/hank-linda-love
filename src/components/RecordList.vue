@@ -54,39 +54,96 @@ function initList() {
   }))
 }
 
-// 从云端拉取"哪些做完了"（task_id 索引匹配 + title 兜底兼容旧数据）
-async function fetchStatus() {
+// ---- 本地缓存 + 增量同步（首次全量，之后只拉新增） ----
+const TASK_CACHE_KEY = 'couple_tasks_cache'
+const TASK_LAST_SYNC_KEY = 'couple_tasks_last_sync'
+let taskList = []
+let lastSync = 0
+
+function applyTaskRecords(records) {
+  records.forEach((rec) => {
+    let taskId = rec.task_id
+    if (taskId === undefined || taskId === null) {
+      taskId = rec.taskId !== undefined ? rec.taskId : rec.taskID
+    }
+    if (taskId === undefined || taskId === null || taskId === '') return
+    const index = parseInt(taskId, 10)
+    if (!isFinite(index) || index < 0 || index >= fullList.value.length) return
+    fullList.value[index].done = true
+    fullList.value[index].image = rec.image_url
+    fullList.value[index].doneTime = formatDateTime(getTimestamp(rec.create_time))
+  })
+
+  // 兼容按文字 title 匹配的老数据
+  records.forEach((rec) => {
+    if (!rec || !rec.title) return
+    const hitIndex = staticTasks.indexOf(rec.title)
+    if (hitIndex === -1) return
+    if (fullList.value[hitIndex].done) return
+    fullList.value[hitIndex].done = true
+    fullList.value[hitIndex].image = rec.image_url
+    fullList.value[hitIndex].doneTime = formatDateTime(getTimestamp(rec.create_time))
+  })
+
+  doneCount.value = fullList.value.filter((item) => item.done).length
+}
+
+function saveTaskCache() {
   try {
-    const { data, error } = await supabase.from('couple_tasks').select('*').limit(500)
+    localStorage.setItem(TASK_CACHE_KEY, JSON.stringify(taskList.slice(-300)))
+    localStorage.setItem(TASK_LAST_SYNC_KEY, String(lastSync))
+  } catch (e) {
+    // 图片 dataURL 过大时降级缓存（仅保留外链记录）
+    try {
+      localStorage.setItem(TASK_CACHE_KEY, JSON.stringify(taskList.slice(-300).map((r) => ({
+        ...r,
+        image_url: typeof r.image_url === 'string' && r.image_url.length > 30000 ? '' : r.image_url,
+      }))))
+      localStorage.setItem(TASK_LAST_SYNC_KEY, String(lastSync))
+    } catch (e2) {
+      console.warn('缓存恋爱清单失败', e2)
+    }
+  }
+}
+
+function loadTaskCache() {
+  try {
+    const local = JSON.parse(localStorage.getItem(TASK_CACHE_KEY) || '[]')
+    taskList = Array.isArray(local) ? local : []
+    lastSync = Number(localStorage.getItem(TASK_LAST_SYNC_KEY) || 0)
+    applyTaskRecords(taskList)
+  } catch (e) {
+    taskList = []
+    lastSync = 0
+  }
+}
+
+function mergeTaskRecords(rows) {
+  const map = new Map()
+  ;[...taskList, ...(rows || [])].forEach((rec) => {
+    if (rec && rec.id != null) map.set(rec.id, rec)
+  })
+  taskList = Array.from(map.values()).sort((a, b) => getTimestamp(a.create_time) - getTimestamp(b.create_time))
+  const maxTs = Math.max(0, ...taskList.map((r) => getTimestamp(r.create_time) || 0))
+  if (maxTs > lastSync) lastSync = maxTs
+  applyTaskRecords(taskList)
+  saveTaskCache()
+}
+
+// 从云端拉取"哪些做完了"（首次全量，之后只拉新增；task_id 索引匹配 + title 兜底）
+async function fetchStatus() {
+  loadTaskCache()
+  try {
+    let query = supabase.from('couple_tasks').select('*')
+    if (lastSync > 0) {
+      query = query.gt('create_time', lastSync).limit(200)
+    } else {
+      query = query.limit(500)
+    }
+    const { data, error } = await query
     if (error) throw error
-    const records = Array.isArray(data) ? data : []
+    mergeTaskRecords(data || [])
     tableMissing.value = false
-
-    records.forEach((rec) => {
-      let taskId = rec.task_id
-      if (taskId === undefined || taskId === null) {
-        taskId = rec.taskId !== undefined ? rec.taskId : rec.taskID
-      }
-      if (taskId === undefined || taskId === null || taskId === '') return
-      const index = parseInt(taskId, 10)
-      if (!isFinite(index) || index < 0 || index >= fullList.value.length) return
-      fullList.value[index].done = true
-      fullList.value[index].image = rec.image_url
-      fullList.value[index].doneTime = formatDateTime(getTimestamp(rec.create_time))
-    })
-
-    // 兼容按文字 title 匹配的老数据
-    records.forEach((rec) => {
-      if (!rec || !rec.title) return
-      const hitIndex = staticTasks.indexOf(rec.title)
-      if (hitIndex === -1) return
-      if (fullList.value[hitIndex].done) return
-      fullList.value[hitIndex].done = true
-      fullList.value[hitIndex].image = rec.image_url
-      fullList.value[hitIndex].doneTime = formatDateTime(getTimestamp(rec.create_time))
-    })
-
-    doneCount.value = fullList.value.filter((item) => item.done).length
   } catch (e) {
     console.error('获取恋爱清单失败', e)
     tableMissing.value = true

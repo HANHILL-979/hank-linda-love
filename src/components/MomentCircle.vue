@@ -99,7 +99,7 @@ let lastSyncTime = 0
 
 function saveToLocal() {
   try {
-    localStorage.setItem('moments_cache', JSON.stringify(cloudList.value.slice(0, 50)))
+    localStorage.setItem('moments_cache', JSON.stringify(cloudList.value.slice(0, 200)))
     localStorage.setItem(LAST_SYNC_KEY, String(lastSyncTime))
   } catch (e) {
     console.warn('save cache failed', e)
@@ -124,7 +124,7 @@ async function getCloudMoments() {
     if (lastSyncTime > 0) {
       query = query.gt('create_time', lastSyncTime)
     } else {
-      query = query.limit(20)
+      query = query.limit(200)
     }
     const { data, error } = await query
     if (error) {

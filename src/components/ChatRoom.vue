@@ -69,7 +69,7 @@ function saveToLocal() {
   saveTimer = setTimeout(() => {
     try {
       const slim = messages.value
-        .slice(-50)
+        .slice(-200)
         .map((m) => (typeof m.content === 'string' && m.content.length > 30000 ? { ...m, content: '[图片]' } : m))
       localStorage.setItem('chat_history_cache', JSON.stringify(slim))
     } catch (e) {
@@ -118,7 +118,7 @@ async function fetchNewMessages() {
       }
     }
     if (!query) {
-      query = supabase.from('messages').select('*').order('created_at', { ascending: false }).limit(50)
+      query = supabase.from('messages').select('*').order('created_at', { ascending: false }).limit(200)
     }
     const { data, error } = await query
     if (error) throw error

@@ -104,35 +104,70 @@ function isToday(day) {
   return getDateStr(day) === todayStr.value
 }
 
-// ---- 拉取本月日记（按 date_str 精确匹配 + 全量兜底兼容旧数据） ----
-async function fetchMonthDiaries() {
-  const mm = String(currentMonth.value).padStart(2, '0')
-  const monthPattern = `${currentYear.value}-${mm}-%`
-  try {
-    const { data, error } = await supabase
-      .from('diaries')
-      .select('*')
-      .like('date_str', monthPattern)
-      .limit(200)
-    if (error) throw error
-    diaryMap.value = {}
-    const list = data || []
-    list.forEach((item) => {
-      const dateStr = item.date_str || item.dateStr
-      if (dateStr) diaryMap.value[dateStr] = item
-    })
+// ---- 本地缓存 + 增量同步（首次全量，之后只拉新增） ----
+const DIARY_CACHE_KEY = 'diaries_cache'
+const DIARY_LAST_SYNC_KEY = 'diaries_last_sync'
+let diaryList = []
+let lastSync = ''
 
-    // 兜底：date_str 查不到时拉全量，客户端按月过滤（兼容旧版时间流数据）
-    if (!list.length) {
-      const { data: fallbackList, error: fbErr } = await supabase.from('diaries').select('*').limit(500)
-      if (fbErr) throw fbErr
-      ;(fallbackList || []).forEach((item) => {
-        // 旧数据无 date_str：用 created_at 推导日期
-        const dateStr = item.date_str || toDateStr(item.created_at)
-        if (!dateStr) return
-        if (isSameMonth(dateStr)) diaryMap.value[dateStr] = { ...item, date_str: dateStr }
-      })
+function rebuildDiaryMap() {
+  const map = {}
+  diaryList.forEach((item) => {
+    const dateStr = item.date_str || item.dateStr || toDateStr(item.created_at)
+    if (dateStr && isSameMonth(dateStr)) map[dateStr] = item
+  })
+  diaryMap.value = map
+}
+
+function saveDiaryCache() {
+  try {
+    localStorage.setItem(DIARY_CACHE_KEY, JSON.stringify(diaryList.slice(-300)))
+    localStorage.setItem(DIARY_LAST_SYNC_KEY, lastSync)
+  } catch (e) {
+    console.warn('缓存日记失败', e)
+  }
+}
+
+function loadDiaryCache() {
+  try {
+    const local = JSON.parse(localStorage.getItem(DIARY_CACHE_KEY) || '[]')
+    diaryList = Array.isArray(local) ? local : []
+    lastSync = localStorage.getItem(DIARY_LAST_SYNC_KEY) || ''
+    rebuildDiaryMap()
+  } catch (e) {
+    diaryList = []
+    lastSync = ''
+  }
+}
+
+function mergeDiaries(rows) {
+  const map = new Map()
+  ;[...diaryList, ...(rows || [])].forEach((item) => {
+    if (item && item.id != null) map.set(item.id, item)
+  })
+  diaryList = Array.from(map.values()).sort((a, b) => getTimestamp(a.created_at) - getTimestamp(b.created_at))
+  const maxTs = Math.max(0, ...diaryList.map((i) => getTimestamp(i.created_at) || 0))
+  if (maxTs > 0) {
+    const iso = new Date(maxTs).toISOString()
+    if (!lastSync || iso > lastSync) lastSync = iso
+  }
+  rebuildDiaryMap()
+  saveDiaryCache()
+}
+
+// ---- 拉取日记：先用本地缓存秒开，云端只拉上次同步之后新增的记录 ----
+async function fetchMonthDiaries() {
+  loadDiaryCache()
+  try {
+    let query = supabase.from('diaries').select('*').order('created_at', { ascending: true })
+    if (lastSync) {
+      query = query.gt('created_at', lastSync).limit(200)
+    } else {
+      query = query.limit(500)
     }
+    const { data, error } = await query
+    if (error) throw error
+    mergeDiaries(data || [])
     tableMissing.value = false
   } catch (e) {
     console.error('获取日记失败', e)
