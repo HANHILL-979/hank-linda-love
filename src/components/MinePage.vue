@@ -3,7 +3,6 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { showToast } from 'vant'
 import { supabase } from '../supabase'
 import { identity, identityProfiles, displayName } from '../identity'
-import { theme } from '../theme'
 import { vibrate } from '../utils/image'
 import { triggerBirthdayEffect } from '../utils/birthday'
 
@@ -19,14 +18,13 @@ const pokeCountA = ref(0) // user_a（linda）累计戳的次数
 const pokeCountB = ref(0) // user_b（hank）累计戳的次数
 const progress = ref(99)
 
-const themeClass = computed(() => (theme.value === 'male' ? 'theme-male' : 'theme-female'))
+// 男女统一使用同一套治愈系个人页样式，仅身份相关信息按账号区分
+const themeClass = computed(() => 'theme-female')
 const myName = computed(() => displayName.value)
 const myAvatar = computed(() => identityProfiles[identity.value].img)
 const partnerName = computed(() => (identity.value === 'user_a' ? 'hank' : 'linda'))
 const roleLabel = computed(() => (identity.value === 'user_a' ? '女主角' : '男主角'))
-const roleDesc = computed(() =>
-  theme.value === 'male' ? '天才、聪明、太聪明' : '爱你漂亮的宝宝'
-)
+const roleDesc = computed(() => '爱你漂亮的宝宝')
 // 我的/TA 的戳一戳次数展示
 const myPokes = computed(() => (identity.value === 'user_a' ? pokeCountA.value : pokeCountB.value))
 const partnerPokes = computed(() => (identity.value === 'user_a' ? pokeCountB.value : pokeCountA.value))
@@ -140,200 +138,82 @@ onUnmounted(() => {
 
 <template>
   <div class="mine-page scroll-area" :class="themeClass">
-    <!-- 女性视角 -->
-    <template v-if="theme !== 'male'">
-      <div class="profile-card" @click="emit('switch-role')">
-        <div class="profile-left">
-          <div class="avatar-wrap">
-            <img class="avatar" :src="myAvatar" alt="" />
-          </div>
-          <div class="profile-meta">
-            <span class="profile-name">{{ myName }}</span>
-            <span class="profile-role">{{ roleLabel }}</span>
-            <span class="profile-desc">{{ roleDesc }}</span>
-            <div class="badge-row">
-              <span class="badge-pill">树度 {{ progress }}%</span>
-              <span class="badge-pill soft">温柔进行中</span>
-            </div>
-          </div>
+    <!-- 男女统一个人页 -->
+    <div class="profile-card" @click="emit('switch-role')">
+      <div class="profile-left">
+        <div class="avatar-wrap">
+          <img class="avatar" :src="myAvatar" alt="" />
         </div>
-        <div class="profile-right">
-          <div class="sweet-chip">Love</div>
-          <div class="switch">⇄</div>
+        <div class="profile-meta">
+          <span class="profile-name">{{ myName }}</span>
+          <span class="profile-role">{{ roleLabel }}</span>
+          <span class="profile-desc">{{ roleDesc }}</span>
+          <div class="badge-row">
+            <span class="badge-pill">树度 {{ progress }}%</span>
+            <span class="badge-pill soft">温柔进行中</span>
+          </div>
         </div>
       </div>
-
-      <div class="action-grid">
-        <div class="action-card diary-card" @click="goPage('diary')">
-          <div class="card-icon">📖</div>
-          <span class="card-title">心情日历</span>
-          <span class="card-desc">记录点滴情绪</span>
-        </div>
-        <div class="action-card record-card" @click="goPage('record')">
-          <div class="card-icon">✅</div>
-          <span class="card-title">清单</span>
-          <span class="card-desc">100件小事</span>
-        </div>
-        <div class="action-card gacha-card" @click="goPage('gacha')">
-          <div class="card-icon">🎀</div>
-          <span class="card-title">心动盲盒</span>
-          <span class="card-desc">今天干点啥</span>
-        </div>
-        <div class="action-card quiz-card" @click="goPage('quiz')">
-          <div class="card-icon">💞</div>
-          <span class="card-title">默契挑战</span>
-          <span class="card-desc">测一测同步率</span>
-        </div>
-        <div class="action-card nebula-card" @click="goPage('nebula')">
-          <div class="card-icon">🌌</div>
-          <span class="card-title">情绪星云</span>
-          <span class="card-desc">捏卡片读情话</span>
-        </div>
-        <div class="action-card poke-card" @click="pokePartner">
-          <div class="card-icon">💌</div>
-          <span class="card-title">戳一戳</span>
-          <span class="card-desc">霸屏想念你</span>
-        </div>
+      <div class="profile-right">
+        <div class="sweet-chip">Love</div>
+        <div class="switch">⇄</div>
       </div>
+    </div>
 
-      <div class="menu-group">
-        <div class="menu-title">猪的专属</div>
-        <div class="menu-item">
-          <span class="label">宝宝生日</span>
-          <span class="value">2005-07-05</span>
-        </div>
-        <div class="menu-item">
-          <span class="label">enchanted</span>
-          <span class="value">{{ partnerName }}</span>
-        </div>
-        <div class="menu-item">
-          <span class="label">小瓷宝宝</span>
-          <span class="value">{{ theme === 'male' ? '数据同步中' : '温柔进行中' }}</span>
-        </div>
-        <div class="menu-item">
-          <span class="label">戳一戳次数</span>
-          <span class="value">我 {{ myPokes }} / TA {{ partnerPokes }}</span>
-        </div>
+    <div class="action-grid">
+      <div class="action-card diary-card" @click="goPage('diary')">
+        <div class="card-icon">📖</div>
+        <span class="card-title">心情日历</span>
+        <span class="card-desc">记录点滴情绪</span>
       </div>
-
-      <div class="footer-text">Love you to the moon and back</div>
-    </template>
-
-    <!-- 男性视角 -->
-    <template v-else>
-      <div class="console-hero">
-        <div class="console-left">
-          <span class="console-eyebrow">我的小宇宙</span>
-          <span class="console-title">个人主页</span>
-          <span class="console-sub">甜度 {{ progress }}%</span>
-        </div>
-        <div class="console-right" @click="emit('switch-role')">
-          <img class="console-avatar" :src="myAvatar" alt="" />
-          <div class="console-meta">
-            <span class="console-name">{{ myName }}</span>
-            <span class="console-role">{{ roleLabel }}</span>
-          </div>
-          <div class="console-switch">↺</div>
-        </div>
+      <div class="action-card record-card" @click="goPage('record')">
+        <div class="card-icon">✅</div>
+        <span class="card-title">清单</span>
+        <span class="card-desc">100件小事</span>
       </div>
-
-      <div class="console-stats">
-        <div class="stat-card">
-          <span class="stat-label">甜度</span>
-          <span class="stat-value">{{ progress }}%</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">状态</span>
-          <span class="stat-value">已连接</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">伴侣</span>
-          <span class="stat-value">{{ partnerName }}</span>
-        </div>
+      <div class="action-card gacha-card" @click="goPage('gacha')">
+        <div class="card-icon">🎀</div>
+        <span class="card-title">心动盲盒</span>
+        <span class="card-desc">今天干点啥</span>
       </div>
-
-      <div class="console-actions">
-        <div class="action-row" @click="goPage('diary')">
-          <div class="action-left">
-            <div class="icon-box"><img class="icon-img" src="/static/icon-diary.png" alt="" /></div>
-            <div>
-              <span class="action-code">心情日历</span>
-              <span class="action-desc">记录每天的心情</span>
-            </div>
-          </div>
-          <span class="action-go">打开</span>
-        </div>
-        <div class="action-row" @click="goPage('record')">
-          <div class="action-left">
-            <div class="icon-box"><img class="icon-img" src="/static/icon-task.png" alt="" /></div>
-            <div>
-              <span class="action-code">清单</span>
-              <span class="action-desc">我们的 100 件小事</span>
-            </div>
-          </div>
-          <span class="action-go">打开</span>
-        </div>
-        <div class="action-row" @click="goPage('gacha')">
-          <div class="action-left">
-            <div class="icon-box"><img class="icon-img" src="/static/icon-box.png" alt="" /></div>
-            <div>
-              <span class="action-code">心动盲盒</span>
-              <span class="action-desc">每天一个小惊喜</span>
-            </div>
-          </div>
-          <span class="action-go">打开</span>
-        </div>
-        <div class="action-row" @click="goPage('quiz')">
-          <div class="action-left">
-            <div class="icon-box text-icon">默契</div>
-            <div>
-              <span class="action-code">默契挑战</span>
-              <span class="action-desc">测测你们有多同步</span>
-            </div>
-          </div>
-          <span class="action-go">打开</span>
-        </div>
-        <div class="action-row" @click="goPage('nebula')">
-          <div class="action-left">
-            <div class="icon-box text-icon">星云</div>
-            <div>
-              <span class="action-code">情绪星云</span>
-              <span class="action-desc">开摄像头用手掌捏卡片</span>
-            </div>
-          </div>
-          <span class="action-go">打开</span>
-        </div>
-        <div class="action-row" @click="pokePartner">
-          <div class="action-left">
-            <div class="icon-box"><img class="icon-img" src="/static/icon-poke.png" alt="" /></div>
-            <div>
-              <span class="action-code">戳一戳</span>
-              <span class="action-desc">给 TA 发送一个心动信号</span>
-            </div>
-          </div>
-          <span class="action-go">发送</span>
-        </div>
+      <div class="action-card quiz-card" @click="goPage('quiz')">
+        <div class="card-icon">💞</div>
+        <span class="card-title">默契挑战</span>
+        <span class="card-desc">测一测同步率</span>
       </div>
-
-      <div class="console-table">
-        <div class="table-row">
-          <span class="table-label">谢谢</span>
-          <span class="table-value">2005-02-08</span>
-        </div>
-        <div class="table-row">
-          <span class="table-label">我的pet</span>
-          <span class="table-value">{{ partnerName }}</span>
-        </div>
-        <div class="table-row">
-          <span class="table-label">状态</span>
-          <span class="table-value">开心</span>
-        </div>
-        <div class="table-row">
-          <span class="table-label">戳一戳</span>
-          <span class="table-value">我 {{ myPokes }} / TA {{ partnerPokes }}</span>
-        </div>
+      <div class="action-card nebula-card" @click="goPage('nebula')">
+        <div class="card-icon">🌌</div>
+        <span class="card-title">情绪星云</span>
+        <span class="card-desc">捏卡片读情话</span>
       </div>
-    </template>
+      <div class="action-card poke-card" @click="pokePartner">
+        <div class="card-icon">💌</div>
+        <span class="card-title">戳一戳</span>
+        <span class="card-desc">霸屏想念你</span>
+      </div>
+    </div>
+
+    <div class="menu-group">
+      <div class="menu-title">猪的专属</div>
+      <div class="menu-item">
+        <span class="label">宝宝生日</span>
+        <span class="value">2005-07-05</span>
+      </div>
+      <div class="menu-item">
+        <span class="label">enchanted</span>
+        <span class="value">{{ partnerName }}</span>
+      </div>
+      <div class="menu-item">
+        <span class="label">小瓷宝宝</span>
+        <span class="value">温柔进行中</span>
+      </div>
+      <div class="menu-item">
+        <span class="label">戳一戳次数</span>
+        <span class="value">我 {{ myPokes }} / TA {{ partnerPokes }}</span>
+      </div>
+    </div>
+
+    <div class="footer-text">Love you to the moon and back</div>
 
     <!-- 戳一戳全屏动效 -->
     <div v-if="showPokeEffect" class="poke-overlay" @click="closePoke">
@@ -372,15 +252,9 @@ onUnmounted(() => {
 .theme-female::after {
   content: none;
 }
-.theme-male {
-  background: var(--ios-bg);
-}
-.theme-male::before {
-  content: none; /* iOS 风格：无网格装饰线 */
-}
 .mine-page > * { position: relative; z-index: 1; }
 
-/* 女性视角资料卡 */
+/* 个人页资料卡 */
 .profile-card {
   position: relative;
   overflow: hidden;
@@ -525,107 +399,6 @@ onUnmounted(() => {
 .birthday-cake-overlay {
   display: none;
 }
-
-/* 男性视角（iOS 设置页风） */
-.console-hero {
-  margin-bottom: 16px;
-  padding: 16px;
-  border-radius: 16px;
-  background: var(--ios-surface);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-.console-left { display: flex; flex-direction: column; gap: 6px; }
-.console-eyebrow { font-size: 11px; color: var(--ios-text-2); }
-.console-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--ios-text); }
-.console-sub { font-size: 12px; color: var(--ios-text-2); }
-.console-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--ios-surface-2);
-  padding: 8px 10px;
-  border-radius: 12px;
-  cursor: pointer;
-}
-.console-avatar { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; }
-.console-meta { display: flex; flex-direction: column; gap: 4px; }
-.console-name { font-size: 14px; font-weight: 600; color: var(--ios-text); }
-.console-role { font-size: 11px; color: var(--ios-text-2); }
-.console-switch {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ios-accent);
-  background: rgba(10, 132, 255, 0.14);
-  font-size: 12px;
-}
-
-.console-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-.console-stats .stat-card {
-  padding: 12px 10px;
-  border-radius: var(--ios-radius);
-  background: var(--ios-surface);
-  text-align: center;
-}
-.stat-label { display: block; font-size: 11px; color: var(--ios-text-2); }
-.stat-value { display: block; margin-top: 4px; font-size: 17px; font-weight: 700; color: var(--ios-text); }
-
-.console-actions { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-.action-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 14px;
-  border-radius: var(--ios-radius);
-  background: var(--ios-surface);
-  cursor: pointer;
-}
-.action-row:active { background: var(--ios-surface-3); }
-.action-left { display: flex; align-items: center; gap: 12px; }
-.icon-box {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: rgba(10, 132, 255, 0.14);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.icon-img { width: 20px; height: 20px; }
-.text-icon { color: var(--ios-accent); font-size: 10px; font-weight: 600; }
-.action-code { display: block; font-size: 12px; color: var(--ios-text-2); margin-bottom: 4px; }
-.action-desc { display: block; font-size: 12px; color: var(--ios-text-2); }
-.action-go {
-  font-size: 11px;
-  color: #ffffff;
-  background: var(--ios-accent);
-  padding: 6px 12px;
-  border-radius: 999px;
-}
-
-.console-table {
-  padding: 6px 14px;
-  border-radius: var(--ios-radius);
-  background: var(--ios-surface);
-  margin-bottom: 16px;
-}
-.table-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 0.5px solid var(--ios-separator);
-}
-.table-row:last-child { border-bottom: none; }
-.table-label { font-size: 13px; color: var(--ios-text); }
-.table-value { font-size: 13px; color: var(--ios-text-2); }
 
 /* 戳一戳全屏动效 */
 .poke-overlay {
