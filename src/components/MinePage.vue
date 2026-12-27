@@ -235,7 +235,9 @@ onUnmounted(() => {
 <style scoped>
 .mine-page {
   flex: 1;
-  padding: 16px;
+  /* 底部留出悬浮 Dock 空间，背景图仍铺满、左右留白可透出页面内容 */
+  padding: 16px 16px 104px;
+  box-sizing: border-box;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   position: relative;

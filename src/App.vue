@@ -376,14 +376,17 @@ onUnmounted(() => {
   flex-direction: column;
 }
 
-/* 底部导航：macOS Dock / iPadOS 悬浮长轨，功能块沿轨道横向排列 */
+/* 底部导航：iPadOS Dock 悬浮长轨
+   绝对定位脱离 flex 布局、不占据一整行；左右留白与下方空隙透出当前页面内容 */
 .app-tabbar {
-  flex-shrink: 0;
-  /* iPadOS Dock 悬浮长轨：宽度自适应父容器减去左右外边距，左右对称居中、不溢出 */
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 20;
   box-sizing: border-box;
   width: auto;
-  align-self: center;
-  margin: 0 12px max(12px, env(safe-area-inset-bottom));
+  margin: 0;
   height: 64px;
   padding: 0 8px;
   border-radius: 26px;

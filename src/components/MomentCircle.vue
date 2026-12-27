@@ -693,7 +693,7 @@ onUnmounted(() => {
 .summary-divider { width: 1px; align-self: stretch; background: rgba(255, 255, 255, 0.18); }
 
 /* 列表：卡片在整页玻璃层之上，用深色玻璃底拉开层次、保证白字清晰 */
-.moments-list { padding: 4px 20px 90px; flex: 1; min-height: 0; }
+.moments-list { padding: 4px 20px 106px; flex: 1; min-height: 0; }
 .moment-card {
   display: flex;
   gap: 12px;
@@ -812,7 +812,7 @@ onUnmounted(() => {
 /* 悬浮发布按钮（iOS 风格天蓝实心圆 + 撰写图标） */
 .fab-btn {
   position: absolute;
-  bottom: 20px;
+  bottom: 88px;
   right: 18px;
   width: 56px;
   height: 56px;

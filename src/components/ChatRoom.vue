@@ -539,6 +539,9 @@ onUnmounted(() => {
   background-size: cover;
   background-position: center;
   overflow: hidden;
+  /* 悬浮 Dock 的安全间距：输入栏上移，背景图仍铺满、左右留白可透出页面内容 */
+  box-sizing: border-box;
+  padding-bottom: 88px;
 }
 .chat-room > * { position: relative; z-index: 1; }
 .chat-room.theme-female {
