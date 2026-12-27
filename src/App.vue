@@ -40,6 +40,11 @@ function openSwitch() {
   showSwitch.value = true
 }
 
+// 秘密基地为沉浸式聊天页：左上返回即可回到朋友圈并唤回 Dock
+function leaveChat() {
+  activeTab.value = 0
+}
+
 // ---- 首页入口（复刻 Linda1 index.vue） ----
 const homeEntries = [
   { label: '朋友圈', type: 'tab', value: 0 },
@@ -145,11 +150,11 @@ onUnmounted(() => {
     <template v-if="!showHome">
       <div class="app-content">
         <MomentCircle v-show="activeTab === 0" :active="activeTab === 0" />
-        <ChatRoom v-show="activeTab === 1" :active="activeTab === 1" @switch-role="openSwitch" @chat-read="onChatRead" />
+        <ChatRoom v-show="activeTab === 1" :active="activeTab === 1" @switch-role="openSwitch" @chat-read="onChatRead" @leave="leaveChat" />
         <MinePage v-show="activeTab === 2" :active="activeTab === 2" @open-page="openPage" @switch-role="openSwitch" />
       </div>
 
-      <van-tabbar v-model="activeTab" class="app-tabbar" :fixed="false" safe-area-inset-bottom>
+      <van-tabbar v-model="activeTab" class="app-tabbar" :class="{ 'dock-hidden': activeTab === 1 }" :fixed="false" safe-area-inset-bottom>
         <van-tabbar-item>
           <template #icon>
             <svg class="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -397,6 +402,13 @@ onUnmounted(() => {
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   border: 0.5px solid rgba(255, 255, 255, 0.7);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  /* 进入聊天页时 Dock 向下收起、淡出，输入栏直接贴底，避免出现两条横条夹一条背景的断层 */
+  transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.24s ease-out;
+}
+.app-tabbar.dock-hidden {
+  transform: translateY(150%);
+  opacity: 0;
+  pointer-events: none;
 }
 .app-tabbar :deep(.van-tabbar-item) {
   color: #8e8e93;

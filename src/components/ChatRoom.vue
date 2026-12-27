@@ -9,7 +9,7 @@ import { pickImages, compressImage, isImageContent, vibrate } from '../utils/ima
 const props = defineProps({
   active: { type: Boolean, default: true },
 })
-const emit = defineEmits(['switch-role', 'chat-read'])
+const emit = defineEmits(['switch-role', 'chat-read', 'leave'])
 
 const messages = ref([])
 const input = ref('')
@@ -430,12 +430,20 @@ onUnmounted(() => {
 
 <template>
   <div class="chat-room" :class="themeClass" :style="backgroundStyle" @click="activeTouch">
-    <!-- 顶栏（iOS 导航栏风格，男女统一） -->
+    <!-- 顶栏（iOS 导航栏风格：左上返回列表，中间联系人，右侧胶囊切身份） -->
     <div class="top-bar" @touchstart="handleTopBarLongPress" @touchend="handleTouchEnd" @contextmenu.prevent>
-      <img class="top-avatar" :src="identityProfiles[identity]?.img" alt="" />
+      <button class="top-back" @click.stop="emit('leave')" aria-label="返回朋友圈">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m15 5-7 7 7 7"></path>
+        </svg>
+        <span>朋友圈</span>
+      </button>
       <div class="top-center">
-        <span class="top-title">秘密基地</span>
-        <span class="top-subtitle">iMessage</span>
+        <img class="top-avatar" :src="identityProfiles[identity]?.img" alt="" />
+        <div class="top-text">
+          <span class="top-title">秘密基地</span>
+          <span class="top-subtitle">iMessage</span>
+        </div>
       </div>
       <!-- 点击右上角胶囊切换身份 -->
       <div class="top-chip" @click.stop="emit('switch-role')">{{ messages.length }} 条心跳</div>
@@ -539,9 +547,8 @@ onUnmounted(() => {
   background-size: cover;
   background-position: center;
   overflow: hidden;
-  /* 悬浮 Dock 的安全间距：输入栏上移，背景图仍铺满、左右留白可透出页面内容 */
+  /* 聊天页为沉浸式：Dock 已收起，输入栏直接贴底（安全区由 .footer 自行处理） */
   box-sizing: border-box;
-  padding-bottom: 88px;
 }
 .chat-room > * { position: relative; z-index: 1; }
 .chat-room.theme-female {
@@ -562,11 +569,40 @@ onUnmounted(() => {
   background: rgba(250, 250, 250, 0.92);
   border-bottom: 0.5px solid rgba(60, 60, 67, 0.18);
 }
-.top-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(0, 0, 0, 0.06); flex-shrink: 0; }
-.top-center { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* iOS 左上角返回：Chevron + 目标页名，44pt 热区 */
+.top-back {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 8px 8px 8px 0;
+  margin: 0;
+  background: none;
+  border: 0;
+  color: #2f9fe9;
+  font-size: 16px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.top-back svg { width: 21px; height: 21px; display: block; }
+.top-back:active { opacity: 0.55; }
+.top-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(0, 0, 0, 0.06); flex-shrink: 0; }
+.top-center {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+}
+.top-text { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .top-title { display: block; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: #1c1c1e; }
 .top-subtitle { display: block; font-size: 11px; color: #8e8e93; }
 .top-chip {
+  margin-left: auto;
   padding: 6px 12px;
   border-radius: 999px;
   font-size: 12px;

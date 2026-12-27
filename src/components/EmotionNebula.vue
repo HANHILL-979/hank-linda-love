@@ -25,41 +25,67 @@ const videoRef = ref(null)
 const showEditor = ref(false)
 const immersive = ref(false)
 const gestureOn = ref(false)
-const statusText = ref('触摸卡片即可阅读')
+const statusText = ref('轻触卡片，读一句写给你的话')
 const statusState = ref('idle') // idle | active | cooldown | warn
 const progress = ref(0)
 const bgmName = ref('')
 const shakeStyle = ref({})
 
-// ---- 文案库（默认值取自原文件，可被 localStorage 覆盖） ----
+// ---- 情话文案库 ----
+// 依「中文情书教练」style-rules 润色：用具体日常细节承载感情，克制不空洞，
+// 不堆四字成语、不用网络梗与宏大辞藻；短句给卡片正面，长情话给翻开后的一面。
+// 卡片正面 512×256 / 72px 粗体不换行 → 短句控制在 6 字内；
+// 展开面 512×350 / 26px 自动换行 → 长情话控制在 45 字内（约 2-3 行）。
 const DEFAULT_MESSAGES = [
-  '我不李姐', '我很李姐', '潮汕人吗', '你到底是',
-  '别熬夜了', '保持好心情', '未来可期', '记得吃饭',
-  '抱抱你呀', '永远开心', '万事胜意', '王树别叫',
-  '记得睡觉', '记得别叫', '慢慢来', '愿君与伴',
-  '生活明朗', '万物可爱', '平安喜乐', '自在如风',
-  '保持热爱', '奔赴山海', '来日方长', '愿君相随',
-  '天天开心', '元气满满', '与君相伴', '这应该的',
-  '见信如晤', '岁岁平安', '光芒万丈', '随遇而安',
-  '不负韶华', '只争朝夕', '陌上花开', '缓缓而来',
-  '心之所向', '素履以往', '生如夏花', '静待花开',
+  '我爱你宝宝', '小瓷，抱抱', '宝贝，晚安', '小猪，吃饭',
+  '想你了小瓷', 'linda，早安', '宝宝别熬夜', '宝贝慢慢来',
+  '小瓷最漂亮', '抱抱小猪', '等你回家呀', '宝宝，看我',
+  '小瓷，别怕', '今天也很想', '宝贝，添衣', '小猪，别叫',
+  'linda，我宠', '亲亲小瓷', '宝宝，我在', '宝贝辛苦啦',
+  '小瓷笑一个', '想抱抱你呀', '小猪最可爱', '陪你慢慢走',
+  '宝宝，抬头', '小瓷，有我', '宝贝，别急', '今天的月亮',
+  '记得吃早饭', '宝宝，牵手', '小瓷，乖乖', '只想抱着你',
+  '小猪，睡吧', 'linda，看这儿', '宝贝，喝口水', '你是我的宝',
+  '小瓷，别累', '一起回家吧', '宝宝，笑一笑', '爱你，小瓷',
 ]
 const DEFAULT_SUBS = [
-  '王老师，你专注做实验的样子就很祝。',
-  '好聪明啊，学长，谢谢应该的',
-  '长大了哇，怎么这么大了',
-  '哇，你怎么这么瘦了',
-  '生活原本沉闷，但猪跑起来就有风。',
-  '长大了，王树',
-  '长小了，王树',
-  '别这样说，越来越瘦了',
-  '吃南门快餐去。',
-  '凡是过往皆为序章，凡是未来皆有可期。',
-  '吃鸡公煲咯',
-  '王树，别叫',
+  '小瓷，饭要按时吃，别总等我一起。今天也想你。',
+  '宝宝，夜里凉，把被子拉好。我在这儿，哪也不去。',
+  'linda，今天走了很多路吧？回来我给你揉揉脚。',
+  '小猪，别熬夜了。你睡着的样子，我怎么看都不腻。',
+  '宝贝，慢一点也没关系，我会一直在你后面等你。',
+  '小瓷，早上那杯水记得喝。想你的日子，都是好日子。',
+  '宝宝，你笑的时候，我就觉得这一整天都值了。',
+  '小猪，别叫啦，我在呢。过来，让我抱一会儿。',
+  '宝贝，天凉了就添件衣服，别让我隔着屏幕担心。',
+  'linda，我记得你爱吃的那家小店，下次还带你去。',
+  '小瓷，别怕麻烦我。你的小事，在我这里都是大事。',
+  '宝宝，忙完了就歇一歇，不用一直这么懂事。',
+  '宝贝，今天有没有好好吃饭？我想听你亲口说。',
+  '小猪，我把靠窗的位置留着了，等你坐过来。',
+  'linda，雨停了再走，我不急，你也不用急。',
+  '小瓷，你不用变成更好的人，我喜欢的刚好是你。',
+  '宝宝，困了就靠着我，路还长，我们慢慢走。',
+  '宝贝，你随口说的那句话，我记到今天了。',
+  '小猪，晚安。明早醒来，第一句想听的还是你的声音。',
+  '小瓷，我爱你。这句不花哨，但每天都算数。',
+  '宝宝，别把委屈咽下去，讲给我听就好。',
+  'linda，风大的时候往我这边站一点，我替你挡着。',
+  '宝贝，照片里你在笑，我盯着看了好久。',
+  '小猪，这辈子最会做的事，就是一直喜欢你。',
 ]
 const MSG_KEY = 'nebula_messages'
 const SUB_KEY = 'nebula_sub_messages'
+// 文案库整体改版：只覆盖一次旧文案；之后用户在「编辑情话」里自定义的内容不再被冲掉
+const COPY_VER_KEY = 'nebula_copy_version'
+const COPY_VERSION = 'love_v3'
+try {
+  if (localStorage.getItem(COPY_VER_KEY) !== COPY_VERSION) {
+    localStorage.removeItem(MSG_KEY)
+    localStorage.removeItem(SUB_KEY)
+    localStorage.setItem(COPY_VER_KEY, COPY_VERSION)
+  }
+} catch (e) { /* 隐私模式下忽略存储限制 */ }
 const readLines = (key, fallback) => {
   try {
     const raw = localStorage.getItem(key)
@@ -467,7 +493,7 @@ function animate() {
 
   const cooling = nowMs < cooldownEnd
   if (cooling) {
-    statusText.value = '星云能量重组中…'
+    statusText.value = '正在把情话重新铺开…'
     statusState.value = 'cooldown'
   } else if (input.source === 'hand') {
     statusText.value = '手势已链接'
@@ -475,7 +501,7 @@ function animate() {
   } else if (input.pinch > 0) {
     statusState.value = 'active'
   } else {
-    statusText.value = '拖动旋转 · 按住卡片阅读'
+    statusText.value = '拖动旋转 · 按住卡片读情话'
     statusState.value = 'idle'
   }
 
@@ -556,7 +582,7 @@ function animate() {
       let shakeRot = 0
       let glitch = 0
       if (held > warning && held < total) {
-        statusText.value = '能量过载警告…'
+        statusText.value = '看得太久，心要跳出来啦…'
         statusState.value = 'warn'
         const inst = (held - warning) / (total - warning)
         const amp = 0.8 * Math.pow(inst, 3)
@@ -566,7 +592,7 @@ function animate() {
         mesh.material.color.setHex(Math.sin(time * 30) > 0 ? 0xaaffff : 0xffffff)
         targetOpacity = 1
       } else if (held < warning) {
-        statusText.value = '正在读取…'
+        statusText.value = '正在读给你听…'
         statusState.value = 'active'
         mesh.material.color.setHex(0xffffff)
       }
@@ -574,7 +600,7 @@ function animate() {
       if (held >= total) {
         data.isDissolving = true
         cooldownEnd = Date.now() + params.cooldownTime
-        statusText.value = '能量释放！'
+        statusText.value = '把这句话收好啦'
         progress.value = 0
         const wp = new THREE.Vector3()
         mesh.getWorldPosition(wp)
@@ -756,7 +782,7 @@ function saveText() {
   const main = draftMain.value.split('\n').map((t) => t.trim()).filter(Boolean)
   const subs = draftSub.value.split('\n').map((t) => t.trim()).filter(Boolean)
   if (!main.length) {
-    statusText.value = '卡片内容不能为空'
+    statusText.value = '总得留一句给小瓷呀'
     return
   }
   MESSAGES = main
@@ -765,7 +791,7 @@ function saveText() {
   localStorage.setItem(SUB_KEY, JSON.stringify(SUB_MESSAGES))
   showEditor.value = false
   initPopups()
-  statusText.value = '星云已按新文案重组'
+  statusText.value = '情话已重新铺满星云'
 }
 function resetText() {
   draftMain.value = DEFAULT_MESSAGES.join('\n')
@@ -860,7 +886,7 @@ onBeforeUnmount(() => {
     <div class="neb-hud" :class="{ hidden: immersive }">
       <div class="hud-top">
         <span class="hud-back" @click="goBack">❮ 返回</span>
-        <span class="hud-title">情绪卡片星云 🌌</span>
+        <span class="hud-title">小瓷的情话星云 🌌</span>
         <span class="hud-immersive" @click="immersive = !immersive">{{ immersive ? '显示' : '沉浸' }}</span>
       </div>
 
@@ -876,7 +902,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div class="hud-hint">手掌前后移动缩放 · 捏合阅读 · 长按卡片会能量过载爆炸<br />没摄像头也可直接：拖动旋转，按住卡片阅读</div>
+      <div class="hud-hint">每一张卡片，都是一句想对你说的话<br />拖动旋转 · 按住卡片阅读 · 手掌前后缩放 · 捏合读情话</div>
 
       <div class="hud-bar" :class="{ show: progress > 0 }">
         <div class="hud-bar-fill" :style="{ width: progress * 100 + '%' }"></div>
@@ -886,10 +912,10 @@ onBeforeUnmount(() => {
     <!-- 文案编辑器 -->
     <div v-if="showEditor" class="editor-mask" @click.self="showEditor = false">
       <div class="editor-card">
-        <h3>星云文案库</h3>
-        <p class="editor-tip">每行一条。卡片正面用「短句」，翻开后用「长情话」。</p>
-        <textarea v-model="draftMain" class="editor-area" placeholder="短句，例如：我想你了"></textarea>
-        <textarea v-model="draftSub" class="editor-area editor-area-sub" placeholder="长情话，例如：读研路上有我呢"></textarea>
+        <h3>写给小瓷的话</h3>
+        <p class="editor-tip">每行一句。卡片正面是短句，翻开后是写给你的长情话。</p>
+        <textarea v-model="draftMain" class="editor-area" placeholder="短句，例如：想你了小瓷"></textarea>
+        <textarea v-model="draftSub" class="editor-area editor-area-sub" placeholder="长情话，例如：饭要按时吃，别总等我一起"></textarea>
         <div class="editor-btns">
           <button class="editor-btn ghost" @click="resetText">恢复默认</button>
           <button class="editor-btn ghost" @click="showEditor = false">取消</button>
