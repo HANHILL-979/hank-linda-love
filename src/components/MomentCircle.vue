@@ -404,23 +404,24 @@ onUnmounted(() => {
 
 <template>
   <div class="moment-page" :class="themeClass" @click="closeMenu">
-    <!-- 男女统一头部 -->
-    <div class="hero">
-      <div class="hero-overlay"></div>
-      <div class="hero-inner">
-        <div class="hero-copy">
-          <span class="eyebrow">Exclusive Love Space</span>
-          <span class="title">朋友圈</span>
-          <span class="subtitle">把每天的心动，都认真收进这一页</span>
-        </div>
-        <div class="hero-card">
-          <span class="hero-name">{{ myName }}</span>
-          <img class="hero-avatar" :src="myAvatar" alt="" />
-          <div class="publish-btn" @click.stop="showPublishModal = true">发动态</div>
-        </div>
-      </div>
-    </div>
+    <!-- 整页毛玻璃层：背景之上统一蒙一层 iOS 液态玻璃，整体包裹、不分上下层 -->
+    <div class="page-glass"></div>
 
+    <!-- 头部（内联进玻璃层，不再独立卡片） -->
+    <header class="moments-header">
+      <div class="header-copy">
+        <span class="eyebrow">Exclusive Love Space</span>
+        <span class="title">朋友圈</span>
+        <span class="subtitle">把每天的心动，都认真收进这一页</span>
+      </div>
+      <div class="header-user" @click.stop>
+        <span class="header-name">{{ myName }}</span>
+        <img class="header-avatar" :src="myAvatar" alt="" />
+        <div class="publish-btn" @click.stop="showPublishModal = true">发动态</div>
+      </div>
+    </header>
+
+    <!-- 统计条 -->
     <div class="summary-strip">
       <div class="summary-item">
         <span class="summary-value">{{ displayList.length }}</span>
@@ -577,13 +578,20 @@ onUnmounted(() => {
   min-height: 0;
   position: relative;
   overflow: hidden;
+  background: url('/female-bg.jpg') center / cover no-repeat;
 }
-.theme-female {
-  background:
-    linear-gradient(180deg, rgba(10, 10, 15, 0.25) 0%, rgba(10, 10, 15, 0.40) 50%, rgba(10, 10, 15, 0.55) 100%),
-    url('/female-bg.jpg') center / cover no-repeat;
+/* 整页毛玻璃层：覆盖背景之上，作为统一的 iOS 液态玻璃蒙层 */
+.page-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
-.moment-page > *:not(.modal-mask):not(.fab-btn) {
+.moment-page > *:not(.page-glass):not(.modal-mask):not(.fab-btn) {
   position: relative;
   z-index: 1;
 }
@@ -609,102 +617,92 @@ onUnmounted(() => {
   animation-delay: calc(min(var(--i, 0), 8) * 40ms);
 }
 
-/* 女性视角 hero - 玻璃卡片 */
-.theme-female .hero {
-  position: relative;
-  margin: 16px 16px 16px;
-  border-radius: 28px;
-  overflow: hidden;
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
+/* 头部：内联进整页玻璃层，iOS 大标题风，无独立卡片边框 */
+.moments-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 22px 20px 16px;
+  flex-shrink: 0;
   animation: heroRise 0.5s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.header-copy { color: #fff; max-width: 62%; }
+.eyebrow { display: block; font-size: 11px; letter-spacing: 2px; color: rgba(255, 255, 255, 0.72); margin-bottom: 8px; text-transform: uppercase; }
+.title { display: block; font-size: 32px; font-weight: 800; line-height: 1.05; margin-bottom: 8px; color: #fff; letter-spacing: -0.02em; }
+.subtitle { display: block; font-size: 13px; line-height: 1.6; color: rgba(255, 255, 255, 0.88); }
+.header-user {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
-.theme-female .hero-overlay {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at top right, rgba(255, 255, 255, 0.28), transparent 35%),
-    radial-gradient(circle at bottom left, rgba(255, 255, 255, 0.22), transparent 28%);
+.header-name { color: #fff; font-size: 13px; font-weight: 700; }
+.header-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  object-fit: cover;
 }
-.theme-female .hero-inner { position: relative; padding: 22px; display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; }
-.theme-female .hero-copy { color: #fff; max-width: 62%; }
-.theme-female .eyebrow { display: block; font-size: 11px; letter-spacing: 2px; color: #fff; margin-bottom: 8px; }
-.theme-female .title { display: block; font-size: 30px; font-weight: 800; line-height: 1.1; margin-bottom: 8px; color: #fff; }
-.theme-female .subtitle { display: block; font-size: 13px; line-height: 1.6; color: rgba(255, 255, 255, 0.9); }
-.theme-female .hero-card {
-  width: 100px;
-  padding: 12px;
-  border-radius: 24px;
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.06);
-  text-align: center;
-}
-.theme-female .hero-name { display: block; color: #fff; font-size: 13px; font-weight: 700; margin-bottom: 10px; }
-.theme-female .hero-avatar { width: 76px; height: 76px; border-radius: 22px; border: 2px solid rgba(255, 255, 255, 0.65); object-fit: cover; }
-.theme-female .publish-btn {
-  margin-top: 10px;
-  padding: 6px 10px;
+.publish-btn {
+  padding: 6px 14px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   color: #6b4cd6;
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.9);
   cursor: pointer;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
 }
-.theme-female .summary-strip {
-  margin: 0 16px 14px;
+.publish-btn:active { transform: scale(0.96); }
+
+.summary-strip {
+  margin: 0 20px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 10px 28px rgba(129, 100, 160, 0.08);
-  animation: heroRise 0.5s cubic-bezier(0.23, 1, 0.32, 1) 0.08s both;
+  padding: 12px 4px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.18);
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.18);
+  animation: heroRise 0.5s cubic-bezier(0.23, 1, 0.32, 1) 0.06s both;
   flex-shrink: 0;
 }
-.theme-female .summary-item { flex: 1; text-align: center; }
-.theme-female .summary-value { display: block; font-size: 18px; font-weight: 800; color: #fff; }
-.theme-female .summary-label { display: block; margin-top: 4px; font-size: 11px; color: rgba(255, 255, 255, 0.7); }
-.theme-female .summary-divider { width: 1px; align-self: stretch; background: rgba(138, 125, 166, 0.14); }
+.summary-item { flex: 1; text-align: center; }
+.summary-value { display: block; font-size: 18px; font-weight: 800; color: #fff; }
+.summary-label { display: block; margin-top: 3px; font-size: 11px; color: rgba(255, 255, 255, 0.7); }
+.summary-divider { width: 1px; align-self: stretch; background: rgba(255, 255, 255, 0.16); }
 
-/* 男性视角 hero（iOS 大标题风） */
-
-/* 列表 */
-.moments-list { padding: 0 16px 90px; flex: 1; min-height: 0; }
-.theme-female .moment-card {
+/* 列表：卡片在整页玻璃层之上，用更通透的毛玻璃而非厚重白底 */
+.moments-list { padding: 4px 20px 90px; flex: 1; min-height: 0; }
+.moment-card {
   display: flex;
   gap: 12px;
   padding: 16px;
-  margin-bottom: 16px;
-  border-radius: 26px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 12px 24px rgba(95, 75, 130, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  margin-bottom: 14px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.22);
 }
-.theme-female .item-avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: 18px;
+.item-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
   flex-shrink: 0;
-  border: 2px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 8px 14px rgba(86, 64, 120, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
   object-fit: cover;
 }
-.theme-female .moment-body { flex: 1; min-width: 0; }
-.theme-female .moment-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
-.theme-female .item-name { color: #4d3e74; font-weight: 800; font-size: 16px; line-height: 1.4; }
-.theme-female .item-time { font-size: 11px; color: #a094bb; flex-shrink: 0; padding-top: 2px; }
+.moment-body { flex: 1; min-width: 0; }
+.moment-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
+.item-name { color: #fff; font-weight: 800; font-size: 16px; line-height: 1.4; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.item-time { font-size: 11px; color: rgba(255, 255, 255, 0.72); flex-shrink: 0; padding-top: 2px; }
 
 .item-text {
   font-size: 15px;
@@ -714,32 +712,35 @@ onUnmounted(() => {
   word-wrap: break-word;
   word-break: break-all;
   white-space: pre-wrap;
+  color: rgba(255, 255, 255, 0.96);
 }
-.theme-female .item-text { color: #3f3657; }
 
-.theme-female .item-image-single { width: 100%; height: auto; border-radius: 18px; display: block; margin-bottom: 10px; box-shadow: 0 10px 18px rgba(71, 52, 96, 0.1); }
-.theme-female .img-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.theme-female .grid-img { width: calc((100% - 16px) / 3); aspect-ratio: 1; object-fit: cover; border-radius: 16px; }
-.theme-female .item-footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-top: 10px; position: relative; }
+.item-image-single { width: 100%; height: auto; border-radius: 18px; display: block; margin-bottom: 10px; box-shadow: 0 10px 20px rgba(0, 0, 0, 0.18); }
+.img-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.grid-img { width: calc((100% - 16px) / 3); aspect-ratio: 1; object-fit: cover; border-radius: 14px; }
+.item-footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-top: 10px; position: relative; }
 
 .action-area { position: relative; display: flex; align-items: center; margin-left: auto; }
-.theme-female .action-btn {
-  background: rgba(123, 92, 221, 0.12);
-  padding: 0 8px;
+.action-btn {
+  background: rgba(255, 255, 255, 0.18);
+  padding: 0 10px;
   border-radius: 999px;
-  color: #7b5cdd;
+  color: #fff;
   font-weight: 700;
-  font-size: 14px;
-  line-height: 22px;
-  height: 22px;
+  font-size: 15px;
+  line-height: 24px;
+  height: 24px;
   cursor: pointer;
 }
-.dots { position: relative; top: -1px; }
+.action-btn:active { background: rgba(255, 255, 255, 0.32); }
+.dots { position: relative; top: -2px; }
 .pop-menu {
   position: absolute;
-  right: 38px;
+  right: 40px;
   top: -2px;
-  background: rgba(48, 35, 74, 0.96);
+  background: rgba(40, 30, 60, 0.94);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
   border-radius: 16px;
   display: flex;
   align-items: center;
@@ -749,7 +750,7 @@ onUnmounted(() => {
   opacity: 0;
   clip-path: inset(0 100% 0 0 round 16px);
   transition: clip-path 0.22s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.16s ease-out;
-  box-shadow: 0 14px 30px rgba(27, 17, 48, 0.24);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.3);
 }
 .pop-menu.show { clip-path: inset(0 0 0 0 round 16px); opacity: 1; }
 .menu-item {
@@ -766,32 +767,30 @@ onUnmounted(() => {
   white-space: nowrap;
   cursor: pointer;
 }
-.menu-item:active { background: rgba(255, 255, 255, 0.08); border-radius: 12px; }
+.menu-item:active { background: rgba(255, 255, 255, 0.12); border-radius: 12px; }
 .menu-icon { margin-right: 4px; font-size: 14px; }
-.delete-item { border-left: 1px solid rgba(255, 255, 255, 0.08); }
+.delete-item { border-left: 1px solid rgba(255, 255, 255, 0.12); }
 
-.theme-female .interaction-box {
-  background: linear-gradient(180deg, rgba(246, 240, 255, 0.98), rgba(255, 255, 255, 0.96));
+.interaction-box {
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   padding: 10px 12px;
-  border-radius: 18px;
+  border-radius: 16px;
   margin-bottom: 10px;
   font-size: 14px;
-  border: 1px solid rgba(122, 88, 192, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   flex: 1;
   min-width: 0;
 }
-.theme-female .likes-row { color: #6b4cd6; font-weight: 700; font-size: 13px; margin-bottom: 6px; display: flex; align-items: center; flex-wrap: wrap; }
+.likes-row { color: #fff; font-weight: 700; font-size: 13px; margin-bottom: 6px; display: flex; align-items: center; flex-wrap: wrap; }
 .like-icon { margin-right: 6px; font-size: 12px; }
 .like-names { word-break: break-word; }
-.line { border-top: 1px solid rgba(122, 88, 192, 0.1); margin: 6px 0 8px 0; }
+.line { border-top: 1px solid rgba(255, 255, 255, 0.18); margin: 6px 0 8px 0; }
 .comment-row { display: flex; align-items: flex-start; margin-bottom: 6px; line-height: 1.6; }
-.comment-row:active { background: rgba(123, 92, 221, 0.06); border-radius: 8px; }
-.comment-user { flex-shrink: 0; font-weight: 700; margin-right: 2px; }
-.comment-text { flex: 1; word-wrap: break-word; word-break: break-all; white-space: pre-wrap; }
-.theme-female .comment-user { color: #7b5cdd; }
-.theme-female .comment-text { color: #3f3657; }
-
-/* 男性视角卡片（iOS 分组列表风） */
+.comment-row:active { background: rgba(255, 255, 255, 0.12); border-radius: 8px; }
+.comment-user { flex-shrink: 0; font-weight: 700; margin-right: 2px; color: rgba(255, 255, 255, 0.92); }
+.comment-text { flex: 1; word-wrap: break-word; word-break: break-all; white-space: pre-wrap; color: rgba(255, 255, 255, 0.96); }
 
 /* 悬浮按钮 */
 .fab-btn {
@@ -890,8 +889,8 @@ onUnmounted(() => {
 /* 无障碍：系统开启“减弱动态效果”时，仅保留淡入、关闭位移与扫光 */
 @media (prefers-reduced-motion: reduce) {
   .moment-card,
-  .theme-female .hero,
-  .theme-female .summary-strip {
+  .moments-header,
+  .summary-strip {
     animation: cardFade 0.3s ease-out both;
     animation-delay: 0s;
   }

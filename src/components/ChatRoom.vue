@@ -30,9 +30,11 @@ let saveTimer = null
 
 const themeClass = computed(() => (theme.value === 'male' ? 'theme-male' : 'theme-female'))
 
-// 壁纸背景（男性主题无壁纸时透明，透出全局日落实景；女性主题也透明透背景图）
+// 壁纸背景：默认使用内置生日合影图，用户自定义壁纸时覆盖
+const DEFAULT_BG = '/static/photo-birthday.jpg'
 const backgroundStyle = computed(() => {
-  return { backgroundImage: chatBg.value ? `url(${chatBg.value})` : 'none' }
+  const bg = chatBg.value || DEFAULT_BG
+  return { backgroundImage: `url(${bg})` }
 })
 
 function isSelf(msg) {
@@ -508,6 +510,19 @@ onUnmounted(() => {
   background-position: center;
   overflow: hidden;
 }
+/* 秘密基地整页玻璃蒙层：背景图之上统一覆盖 iOS 液态玻璃，不分上下层 */
+.chat-room::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+.chat-room > * { position: relative; z-index: 1; }
 .chat-room.theme-female {
   font-family: "ZCOOL XiaoWei", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   color: #4b3046;
@@ -515,9 +530,6 @@ onUnmounted(() => {
 .chat-room.theme-male {
   font-family: inherit; /* 跟随全局 iOS 系统字体 */
   color: var(--ios-text);
-}
-.chat-room.theme-male::before {
-  content: none; /* iOS 风格：无网格装饰线 */
 }
 .chat-room.theme-male::after {
   content: none; /* iOS 风格：无扫描线动画 */
@@ -540,7 +552,7 @@ onUnmounted(() => {
 .top-bar {
   position: relative;
   z-index: 2;
-  padding: 14px 16px 12px;
+  padding: 16px 18px 12px;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -548,16 +560,19 @@ onUnmounted(() => {
   user-select: none;
 }
 .top-eyebrow { display: block; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.7; margin-bottom: 6px; }
-.top-title { display: block; font-size: 22px; font-weight: 800; }
-.top-subtitle { display: block; font-size: 12px; opacity: 0.75; margin-top: 6px; }
+.top-title { display: block; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.top-subtitle { display: block; font-size: 12px; opacity: 0.78; margin-top: 6px; }
 .top-chip {
-  padding: 8px 12px;
+  padding: 8px 14px;
   border-radius: 999px;
   font-size: 12px;
   backdrop-filter: blur(14px);
   cursor: pointer;
 }
-.theme-female .top-chip { background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); border: 1px solid rgba(255, 255, 255, 0.12); color: #fff; }
+.theme-female .top-eyebrow { color: rgba(255, 255, 255, 0.72); }
+.theme-female .top-title { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.theme-female .top-subtitle { color: rgba(255, 255, 255, 0.85); }
+.theme-female .top-chip { background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); border: 1px solid rgba(255, 255, 255, 0.24); color: #fff; }
 .theme-male .top-chip { background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.2); color: rgba(255, 255, 255, 0.85); border-radius: 999px; }
 
 /* 消息列表 */
@@ -600,7 +615,7 @@ onUnmounted(() => {
 .content-box { max-width: 72%; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; }
 .self .content-box { align-items: flex-end; }
 .nickname { font-size: 11px; margin-bottom: 6px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); margin-left: 4px; margin-right: 4px; }
-.theme-female .nickname { color: rgba(108, 82, 96, 0.8); }
+.theme-female .nickname { color: rgba(255, 255, 255, 0.82); }
 .theme-male .nickname { color: var(--ios-text-2); text-shadow: none; }
 
 .bubble {
@@ -609,18 +624,18 @@ onUnmounted(() => {
   word-break: break-all;
   line-height: 1.7;
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   position: relative;
 }
 .bubble-text { display: block; white-space: pre-wrap; }
 .bubble-time { display: block; margin-top: 8px; font-size: 10px; opacity: 0.7; text-align: right; }
-.theme-female .left-bubble { background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); border: 1px solid rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.9); border-radius: 20px 20px 20px 8px; }
+.theme-female .left-bubble { background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); border: 1px solid rgba(255, 255, 255, 0.24); color: rgba(255, 255, 255, 0.96); border-radius: 20px 20px 20px 8px; }
 .theme-female .right-bubble {
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(135deg, rgba(255, 138, 178, 0.55), rgba(123, 92, 221, 0.55));
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   color: #fff;
   border-radius: 20px 20px 8px 20px;
 }
@@ -679,15 +694,15 @@ onUnmounted(() => {
   z-index: 2;
 }
 .glass-footer {
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
   box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.16);
 }
-.theme-female .glass-footer { background: rgba(255, 255, 255, 0.7); border-top: 1px solid rgba(255, 183, 197, 0.25); }
+.theme-female .glass-footer { background: rgba(255, 255, 255, 0.12); border-top: 1px solid rgba(255, 255, 255, 0.22); }
 .theme-male .glass-footer { background: rgba(255, 255, 255, 0.12); border-top: 0.5px solid rgba(255, 255, 255, 0.2); box-shadow: none; }
 
 .icon-btn { font-size: 22px; transition: transform 0.1s; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15)); flex-shrink: 0; cursor: pointer; }
-.theme-female .icon-btn { color: #b86a7f; }
+.theme-female .icon-btn { color: #fff; }
 .theme-male .icon-btn { color: var(--ios-text-2); filter: none; }
 .icon-btn:active { transform: scale(0.85); }
 
@@ -701,7 +716,8 @@ onUnmounted(() => {
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.08);
   min-width: 0;
 }
-.theme-female .input-box { background: rgba(255, 255, 255, 0.85); border-radius: 22px; color: #4b3046; border-color: rgba(255, 183, 197, 0.35); }
+.theme-female .input-box { background: rgba(255, 255, 255, 0.2); border-radius: 22px; color: #fff; border-color: rgba(255, 255, 255, 0.28); }
+.theme-female .input-box::placeholder { color: rgba(255, 255, 255, 0.6); }
 .theme-male .input-box { background: var(--ios-fill); border-radius: 999px; color: var(--ios-text); border-color: transparent; box-shadow: none; }
 
 .send-btn {
@@ -714,12 +730,13 @@ onUnmounted(() => {
   flex-shrink: 0;
   cursor: pointer;
 }
-.theme-female .send-btn { background: rgba(255, 183, 197, 0.2); color: #8c5567; border-radius: 22px; }
+.theme-female .send-btn { background: rgba(255, 255, 255, 0.18); color: #fff; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.24); }
 .theme-male .send-btn { background: transparent; color: var(--ios-accent); border-radius: 999px; border: none; font-weight: 600; }
 .theme-female .send-btn.btn-active {
-  background: linear-gradient(135deg, #ffb7c5 0%, #ffd93d 100%);
-  color: #5a3947;
-  box-shadow: 0 10px 20px rgba(255, 183, 197, 0.28);
+  background: linear-gradient(135deg, #ff8ab2 0%, #7b5cdd 100%);
+  color: #fff;
+  border: none;
+  box-shadow: 0 8px 18px rgba(123, 92, 221, 0.32);
 }
 .theme-male .send-btn.btn-active {
   background: var(--ios-accent);

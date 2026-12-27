@@ -152,19 +152,28 @@ onUnmounted(() => {
       <van-tabbar v-model="activeTab" class="app-tabbar" :fixed="false" safe-area-inset-bottom>
         <van-tabbar-item>
           <template #icon>
-            <span class="tab-icon">📷</span>
+            <svg class="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="5" />
+              <circle cx="8.5" cy="8.5" r="1.6" />
+              <path d="M21 15l-5-5-9 9" />
+            </svg>
           </template>
           朋友圈
         </van-tabbar-item>
         <van-tabbar-item :badge="chatUnread > 0 ? chatUnread : ''">
           <template #icon>
-            <span class="tab-icon">💬</span>
+            <svg class="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-2.9-.4-4.1-1L3 20l1-5.4A8.5 8.5 0 1 1 21 11.5z" />
+            </svg>
           </template>
           秘密基地
         </van-tabbar-item>
         <van-tabbar-item>
           <template #icon>
-            <span class="tab-icon">🌳</span>
+            <svg class="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+            </svg>
           </template>
           我的
         </van-tabbar-item>
@@ -371,11 +380,23 @@ onUnmounted(() => {
   flex-shrink: 0;
   background: #ffffff;
 }
+.theme-female .app-tabbar {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border-top: 0.5px solid rgba(255, 255, 255, 0.2);
+}
 .theme-male .app-tabbar {
   background: rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   border-top: 0.5px solid rgba(255, 255, 255, 0.2);
+}
+.theme-female .app-tabbar :deep(.van-tabbar-item) {
+  color: rgba(255, 255, 255, 0.7);
+}
+.theme-female .app-tabbar :deep(.van-tabbar-item--active) {
+  color: #ffffff;
 }
 .theme-male .app-tabbar :deep(.van-tabbar-item) {
   color: rgba(255, 255, 255, 0.72);
@@ -386,6 +407,15 @@ onUnmounted(() => {
 .tab-icon {
   font-size: 20px;
   line-height: 1;
+}
+.tab-icon-svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+}
+:deep(.van-tabbar-item--active) .tab-icon-svg {
+  transform: scale(1.12);
 }
 
 /* 生日蛋糕全屏特效 */

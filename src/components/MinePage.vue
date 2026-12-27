@@ -254,7 +254,7 @@ onUnmounted(() => {
 }
 .mine-page > * { position: relative; z-index: 1; }
 
-/* 个人页资料卡 */
+/* 个人页资料卡：唯一的视觉焦点毛玻璃卡片（iOS 液态玻璃） */
 .profile-card {
   position: relative;
   overflow: hidden;
@@ -263,23 +263,26 @@ onUnmounted(() => {
   gap: 16px;
   align-items: center;
   padding: 18px;
-  border-radius: 28px;
-  margin-bottom: 16px;
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
+  border-radius: 26px;
+  margin-bottom: 20px;
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
   cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
 }
+.profile-card:active { transform: scale(0.98); }
 .profile-card::after {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at top right, rgba(255, 255, 255, 0.45), transparent 45%),
-    radial-gradient(circle at bottom left, rgba(255, 217, 61, 0.18), transparent 40%);
-  opacity: 0.9;
+    radial-gradient(circle at top right, rgba(255, 255, 255, 0.32), transparent 50%),
+    radial-gradient(circle at bottom left, rgba(255, 183, 197, 0.14), transparent 45%);
+  opacity: 0.7;
+  pointer-events: none;
 }
 .profile-left { position: relative; z-index: 2; display: flex; gap: 14px; align-items: center; min-width: 0; }
 .avatar-wrap {
@@ -337,61 +340,74 @@ onUnmounted(() => {
   color: #7a5c68;
 }
 
-/* 功能入口宫格 */
-.action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+/* 功能入口宫格：iOS 风格克制卡片（不重复堆毛玻璃，仅半透明底 + 精致描边） */
+.action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
 .action-card {
   padding: 16px;
-  border-radius: 22px;
+  border-radius: 20px;
   cursor: pointer;
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), background 0.16s ease-out;
 }
-.theme-female .action-card { background: rgba(255, 255, 255, 0.06); }
+.action-card:active { transform: scale(0.96); background: rgba(255, 255, 255, 0.16); }
 .card-icon {
   width: 46px;
   height: 46px;
-  border-radius: 18px;
+  border-radius: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 22px;
   margin-bottom: 10px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.22);
+  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
 }
-.diary-card .card-icon { background: linear-gradient(135deg, rgba(255, 183, 197, 0.3), rgba(255, 255, 255, 0.15)); }
-.record-card .card-icon { background: linear-gradient(135deg, rgba(255, 217, 61, 0.3), rgba(255, 255, 255, 0.15)); }
-.gacha-card .card-icon { background: linear-gradient(135deg, rgba(255, 154, 158, 0.3), rgba(255, 255, 255, 0.15)); }
-.quiz-card .card-icon { background: linear-gradient(135deg, rgba(143, 211, 244, 0.3), rgba(255, 255, 255, 0.15)); }
-.nebula-card .card-icon { background: linear-gradient(135deg, rgba(161, 140, 209, 0.35), rgba(48, 43, 99, 0.4)); }
-.poke-card .card-icon { background: linear-gradient(135deg, rgba(255, 183, 197, 0.25), rgba(255, 217, 61, 0.2)); }
-.card-title { display: block; font-size: 15px; font-weight: 800; margin-bottom: 4px; color: #4b3046; }
-.card-desc { display: block; font-size: 11px; opacity: 0.7; color: #4b3046; }
+.action-card:active .card-icon { transform: scale(1.06); }
+.diary-card .card-icon { background: linear-gradient(135deg, #ff8ab2, #ff6b9d); }
+.record-card .card-icon { background: linear-gradient(135deg, #ffd93d, #ffb347); }
+.gacha-card .card-icon { background: linear-gradient(135deg, #ff9a9e, #f5576c); }
+.quiz-card .card-icon { background: linear-gradient(135deg, #5ad1e5, #4aa8ff); }
+.nebula-card .card-icon { background: linear-gradient(135deg, #a18cd1, #7b5cdd); }
+.poke-card .card-icon { background: linear-gradient(135deg, #ff8ab2, #ffd93d); }
+.card-title { display: block; font-size: 15px; font-weight: 800; margin-bottom: 4px; color: #fff; }
+.card-desc { display: block; font-size: 11px; opacity: 0.72; color: rgba(255, 255, 255, 0.85); }
 
-/* 专属密码菜单 */
+/* 专属密码菜单：iOS 分组列表风格（inset grouped），单一玻璃底 */
 .menu-group {
-  padding: 18px;
-  border-radius: 24px;
+  padding: 6px 18px;
+  border-radius: 20px;
   margin-bottom: 16px;
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.1);
 }
-.menu-title { display: block; font-size: 14px; font-weight: 800; margin-bottom: 12px; color: #fff; }
+.menu-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: rgba(255, 255, 255, 0.6);
+  padding: 14px 2px 8px;
+}
 .menu-item {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  align-items: center;
+  padding: 14px 2px;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.14);
+  min-height: 44px;
+  transition: background 0.15s ease-out;
 }
+.menu-item:active { background: rgba(255, 255, 255, 0.08); }
 .menu-item:last-child { border-bottom: none; }
-.label { font-size: 14px; color: #fff; }
-.value { font-size: 13px; opacity: 0.8; color: #fff; }
-.card-title { display: block; font-size: 15px; font-weight: 800; margin-bottom: 4px; color: #fff; }
-.card-desc { display: block; font-size: 11px; opacity: 0.7; color: rgba(255, 255, 255, 0.8); }
+.label { font-size: 15px; color: #fff; }
+.value { font-size: 14px; color: rgba(255, 255, 255, 0.72); text-align: right; }
 
 .footer-text { text-align: center; font-size: 12px; opacity: 0.6; margin: 8px 0 16px; color: var(--female-text); }
 
