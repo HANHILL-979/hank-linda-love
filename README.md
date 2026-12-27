@@ -1,202 +1,344 @@
-# 专属空间 —— 双人私密 Web App
+# HloveL · 双人私密空间（hank-linda-love）
 
-为两个人打造的轻量级私密移动端 Web 应用（PWA）：完整复刻自 uni-app 项目 Linda1 的情侣空间，
-包含朋友圈、私聊、心情日历、恋爱清单、心动盲盒、默契挑战、戳一戳等全部功能。
-基于 Vue 3 + Vant 4 + Supabase + Netlify，零成本、数据完全私有。
+为两个人打造的轻量级私密移动端 Web App（PWA），包含朋友圈、私聊、心情日历、恋爱清单、心动盲盒、默契挑战、情绪星云、戳一戳等功能。Vue 3 + Vant 4 + Supabase + Cloudflare Workers Static Assets，零成本、数据私有。
 
-## 功能
+## 1. 项目速览（对齐用）
 
-- **朋友圈**：发动态（文字 + 最多 9 图）、双主题流卡片、点赞/评论/长按删评论/删动态、60 秒轮询同步、本地缓存。
-- **秘密基地（私聊）**：气泡式对话，图片消息、上滑分页加载历史、自适应轮询（活跃 3s / 静默 15s）、长按删除、自定义聊天壁纸。
-- **心情日历**：自绘月历 + 24 种心情 Emoji，写/看/改三模式，最多 9 张配图。
-- **恋爱清单**：100 件小事逐字复刻，打卡上传合照凭证、进度条、双视角网格/行式列表。
-- **心动盲盒**：16 项奖池、狂暴摇晃动画、开奖弹窗 + 满屏撒花。
-- **默契挑战**：5 道题两阶段答题（我选 → 猜 TA 选）、匹配 +20 分、连击、最高分本地记录、本局记录。
-- **戳一戳**：戳对方全屏爱心霸屏动效 + 物理震动，双方累计次数统计，3 秒轮询接收对方的戳。
-- **双主题**：linda（女生・治愈系粉金 + ZCOOL XiaoWei 字体）/ hank（男生・日落玻璃 + 苹果液态玻璃质感），随身份自动切换。
-- **身份绑定**：URL 参数首次绑定设备身份（`?user=linda` / `?user=hank`），LocalStorage 持久化，无需注册登录。
-- **PWA**：iOS Safari「添加到主屏幕」即得全屏原生 App 级体验。
-
-## 技术栈
-
-| 层 | 技术 |
+| 项目 | 值 |
 | --- | --- |
-| 前端框架 | Vue 3 (Composition API, `<script setup>`) + Vite |
-| UI 组件库 | Vant 4（Toast / Dialog / ImagePreview 等） |
-| 后端 | Supabase (PostgreSQL + Realtime，RLS Disabled 免鉴权) |
-| 托管 | Netlify（静态 CDN，绑定 GitHub 自动 CI/CD） |
+| 线上地址 | https://hank-linda-love.hankhills979.workers.dev/ |
+| GitHub 仓库 | https://github.com/HANHILL-979/hank-linda-love （分支 `main`） |
+| 当前 Supabase | `https://blrmumwafirwbkhywmew.supabase.co`（项目名 `hank-linda`） |
+| 旧 Supabase | `https://lzmnrbbprvjkaluiyrlm.supabase.co`（已弃用，勿再写入） |
+| 网页 / PWA 名称 | `HloveL`（`index.html`、`public/manifest.json`） |
+| 身份编号 | `user_a` = **linda**（女主角，头像 `/static/photo1.jpg`）；`user_b` = **hank**（男主角，头像 `/static/photo8.jpg`） |
+| 页面风格 | **我的页（MinePage）与朋友圈主页（MomentCircle）男女统一为 linda 同款治愈系布局**，仅名字、头像、主角标签、对方昵称、戳一戳次数按身份区分 |
+| 命名规范 | 全项目统一 `hank` / `linda`；旧姓名仅作为 URL 绑定别名保留在 `src/identity.js` |
 
-## 本地开发
+> 主题状态（`src/theme.js`）仍保留并与身份联动，用于首页主题选择卡片及 App 外壳 / 底部标签栏样式；但两个主要页面的内容区已统一为同一套治愈系样式。
+
+---
+
+## 2. 本地开发
 
 ```bash
 npm install     # 安装依赖
-npm run dev     # 开发服务器，带热更新（默认 http://localhost:5173）
-npm run build   # 生产构建，输出到 dist/
-npm run preview -- --port 4173 --strictPort   # 预览打包后的产物（上线前自检用）
+npm run dev     # 开发服务器，热更新，默认 http://localhost:5173
+npm run build   # 生产构建，输出到 dist/（上线前必跑）
+npm run preview -- --port 4173 --strictPort   # 本地预览打包产物
 ```
 
-首次访问时通过 URL 参数绑定身份进行双端测试：
+双端身份测试（URL 参数首次绑定设备，绑定后参数自动从地址栏移除，持久化到 localStorage）：
 
-- http://localhost:5173/?user=linda （→ `user_a`，🌴，女生・治愈系主题）
-- http://localhost:5173/?user=hank （→ `user_b`，🥥，男生・日落玻璃主题）
+- `http://localhost:5173/?user=linda` → `user_a`（女主角）
+- `http://localhost:5173/?user=hank` → `user_b`（男主角）
 
-旧版姓名（小郭 / 黄其宏）作为兼容别名依然可绑定。绑定后参数自动从 URL 移除；清除浏览器 localStorage 可重置身份。
+旧姓名别名仍可绑定；清除浏览器 localStorage 可重置身份。常用存储键见第 7 节。
 
-## 数据库结构（Supabase）
+---
 
-> 新增表与加列请先在 Supabase Dashboard → SQL Editor 执行项目根目录的 **`supabase-setup.sql`**。
+## 3. 日常工作流程（改代码 → 上线）
 
-**表 `messages`**（已挂载 `supabase_realtime`，前端订阅 INSERT 事件）
-
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| id | bigint, PK | 自增 |
-| sender | text | `'user_a'` \| `'user_b'` |
-| content | text | 消息正文（图片消息存 dataURL） |
-| created_at | timestamptz | 默认 `now()` |
-
-**表 `diaries`**（心情日历，`supabase-setup.sql` 会补 `date_str` / `images` / `writer` 列）
-
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| id | bigint, PK | 自增 |
-| author / writer | text | `'user_a'` \| `'user_b'` |
-| mood | text | 心情 Emoji |
-| content | text | 日记正文 |
-| date_str | text | `'YYYY-MM-DD'` 日历定位 |
-| images | jsonb | 配图 dataURL 数组 |
-| created_at | timestamptz | 默认 `now()` |
-
-**表 `moments`**（朋友圈）：content / images jsonb / sender / nickname / avatar / likes jsonb / comments jsonb / create_time bigint
-
-**表 `couple_tasks`**（恋爱清单打卡）：task_id int / title / image_url / create_time bigint / writer
-
-**表 `love_poke`**（戳一戳）：sender / create_time bigint / is_read boolean
-
-Supabase 凭证位于 `src/supabase.js`（publishable key，可安全暴露在前端）。
-
-## 部署（Netlify）
-
-仓库根目录已含 `netlify.toml`（构建命令 `npm run build`，发布目录 `dist`，含 SPA 回退规则）。
-推送到 GitHub main 分支即自动部署。
-
-> 注：`div[class*="netlify"]` 等屏蔽规则已在 `src/assets/global.css` 中隐藏 Netlify 注入的挂件。
-
-## 工程约束
-
-1. **隐藏 Netlify 水印**：`src/assets/global.css` 中强制屏蔽，勿删除。
-2. **图片存储**：当前用 canvas 压缩为 dataURL 直存数据库（未开通 Supabase Storage）；单图压缩至 ~960-1280px / quality 0.7-0.8。
-3. **iOS 键盘适配**：输入框聚焦 + `visualViewport` resize 时聊天列表自动触底（见 `ChatRoom.vue`）。
-4. **移动端锁定**：`index.html` 的 viewport 与 iOS web-app meta 不可移除。
-
-## 设计与主题系统
-
-主题化靠 **CSS 变量令牌（design tokens）** 驱动，而不是在每个组件里重复写颜色：
-
-```css
-/* src/assets/global.css 的 .theme-male */
---ios-bg: transparent;                     /* 页面背景交给 app-shell 的日落图 */
---ios-surface:   rgba(255, 255, 255, 0.10); /* 主玻璃面：卡片 */
---ios-surface-2: rgba(255, 255, 255, 0.16); /* 次玻璃面：嵌套 / 气泡 */
---ios-surface-3: rgba(255, 255, 255, 0.24); /* 按压态 */
---ios-fill:  rgba(255, 255, 255, 0.14);     /* 输入框填充 */
---ios-accent:#0a84ff;  --ios-green:#30d158;  --ios-red:#ff453a;  --ios-orange:#ff9f0a;
---ios-text:  #ffffff;  --ios-text-2: rgba(255,255,255,.75);  --ios-text-3: rgba(255,255,255,.5);
---ios-separator: rgba(255, 255, 255, 0.16);  --ios-radius: 12px;
+```
+修改 src/ 或 public/ 文件
+   ↓
+npm run build                 # 本地确认构建通过
+   ↓
+git add . && git commit -m "说明" && git push origin main
+   ↓
+Cloudflare 收到 GitHub push 自动构建（约 30~40 秒）
+   ↓
+验证线上 bundle 与文案 → 手机/浏览器刷新查看
 ```
 
-关键架构约定：
+示例命令（在项目根目录执行）：
 
-1. **全局注入玻璃材质**。`global.css` 里一条选择器列表统一给所有玻璃容器加 `backdrop-filter: blur(24px) saturate(160%)` + 顶部受光描边 + `inset 0 1px 0` 高光。组件只声明 `background: var(--ios-surface)` 就能拿到毛玻璃，无需重复写 backdrop-filter。
-2. **令牌定义在 `.theme-male`，而 `themeClass` 绑在根元素 `.app-shell` 上**，所以所有后代组件都能直接 `var(--ios-*)`。改主题风格只需改令牌值。
-3. **特异性约定**：scoped 样式编译后带 `[data-v-xxx]`，天然赢过 `global.css` 的同名规则。因此全局注入的是“默认玻璃”，组件需要偏离时直接写自己的 scoped 规则覆盖（如 `left-bubble` 显式 `border: none`）。
-4. **全屏子页需单独铺背景**。DiaryPage / RecordList / GachaBox / QuizGame 用 `position: fixed; inset: 0`，宽屏下会超出 480px 的 app-shell，所以它们的 `.theme-male` 直接铺同款日落图（而非 `transparent`），避免露出黑边。
-5. **无障碍回退**：`prefers-reduced-transparency: reduce` 时令牌重定义为实底深色（#2c2c2e）并去掉 blur；`prefers-reduced-motion: reduce` 时动效只保留透明度变化。
+```bash
+git status --short
+git add src/components/MinePage.vue
+git commit -m "update profile copy"
+git push origin main
+```
 
-## 目录结构
+**验证是否真的上线**（不要只靠肉眼判断，缓存容易骗人）：
+
+```bash
+# 查看线上当前 index.html 引用的 JS 文件名
+curl -s "https://hank-linda-love.hankhills979.workers.dev/?t=$(date +%s)" | grep -o 'assets/index-[^"]*\.js'
+# 检查新文案是否已经进入线上包
+curl -s "https://hank-linda-love.hankhills979.workers.dev/assets/<上面的文件名>.js" | grep -o "新文案"
+```
+
+手机端若还是旧页面：先强制刷新；仍不对则清浏览器 localStorage 或换无痕窗口（第 7 节的缓存键可能是旧数据）。
+
+### 3.1 Cloudflare 自动部署的前置条件（换账号/重建时必查）
+
+1. **Vite ≥ 6.0.0**（当前 `6.4.6`，`@vitejs/plugin-vue@5.2.4` 兼容）。Wrangler 4.x 会自动检查，低于 6 会部署失败。
+2. `wrangler.jsonc` 已声明静态资源目录 `./dist` 与 SPA 回退：
+   ```jsonc
+   { "name": "hank-linda-love", "assets": { "directory": "./dist", "not_found_handling": "single-page-application" } }
+   ```
+3. GitHub 上的 **Cloudflare Workers and Pages** App 必须授权 `HANHILL-979/hank-linda-love` 仓库；若只授权了别的仓库，push 不会触发构建，Cloudflare 会报「This project is disconnected from your Git account」。授权路径：GitHub → Settings → Applications → Cloudflare Workers and Pages → 勾选仓库 → Save。
+4. Cloudflare Dashboard → Workers & Pages → `hank-linda-love` → Settings → Build：连接 `HANHILL-979/hank-linda-love`、分支 `main`、构建命令 `npm install && npm run build`、输出目录 `dist`。
+5. 首次部署后可用 `npx wrangler@4.177.0 deploy --dry-run` 做本地预检。
+6. `netlify.toml` 保留作为备用静态托管配置，当前线上以 Cloudflare 为准。
+
+---
+
+## 4. 图片与素材上传方法
+
+分三种场景，不要混用：
+
+### 4.1 内置静态图（头像、背景、内置朋友圈首条图片）
+
+**操作方式：把图片文件放进 `public/` 或 `public/static/`，在代码里用绝对路径 `/static/文件名` 引用，然后提交推送。**
+
+| 用途 | 文件 | 引用位置 |
+| --- | --- | --- |
+| linda 头像 | `public/static/photo1.jpg` | `src/identity.js`、`MomentCircle.vue`、`QuizGame.vue` |
+| hank 头像 | `public/static/photo8.jpg` | 同上 |
+| 内置第一条朋友圈配图 | `public/static/hello-xiaoci.jpg` | `src/components/MomentCircle.vue` 的 `staticList` |
+| 治愈系背景 | `public/female-bg.jpg` | `MinePage.vue` / `MomentCircle.vue` 的 `.theme-female` |
+| 功能图标 | `public/static/icon-*.png` | 各组件 |
+| PWA 图标 | `public/apple-icon.svg`、`public/manifest.json` | `index.html` |
+
+注意事项：
+- 文件名只用英文、数字、下划线和短横线，**不要用中文、空格或特殊字符**（否则打包与引用容易出错）。
+- 同路径同名文件直接覆盖即可实现「换头像/换图」，无需改代码；改文件名则必须同步改引用。
+- 手机拍的图常带 EXIF 旋转且体积大，入库前先转正 + 限宽 1280 + 压缩（quality 80），建议单张 < 300KB。
+- 静态资源改动同样需要 `git push` 才会上线；`public/_headers` 给 `/assets/*` 设了一年强缓存，但根目录 `index.html` 是 `must-revalidate`，改完刷新即可拿到新版本。
+
+### 4.2 用户日常上传（发动态、私聊发图、日历配图、清单打卡、自定义聊天壁纸）
+
+**无需手动上传文件到任何后台**：App 内通过 `<input type="file" accept="image/*">` 选图 → `src/utils/image.js` 的 `pickAndCompress()` 用 canvas 压缩成 dataURL → 直接写入 Supabase 对应字段：
+
+| 场景 | 写入位置 |
+| --- | --- |
+| 朋友圈发动态 | `moments.images`（jsonb 数组） |
+| 私聊发图片 | `messages.content`（dataURL 文本，本地缓存用 `[图片]` 占位） |
+| 心情日历配图 | `diaries.images`（jsonb 数组） |
+| 恋爱清单打卡 | `couple_tasks.image_url`（text） |
+| 自定义聊天壁纸 | 仅本机 `localStorage.custom_chat_bg` |
+
+> 当前**未启用 Supabase Storage**，图片以 dataURL 直存数据库，实现简单但会较快占用容量；单图建议控制在 1MB 以内。
+
+### 4.3 批量数据 / 旧库迁移
+
+- 旧 uniCloud 数据库 `gxcworld`（SpaceID `mp-ea22dbc9-9564-4b83-bb53-b61b7a870531`）的 6 张表已导出并合并迁移到新 Supabase。
+- 原始 JSONL 备份与脚本在 `.workbuddy/tmp_export/`（`migrate.mjs` 通过环境变量 `SUPA_KEY` 传入 publishable key），**该目录不进 Git**。
+- 身份映射：`girl` / `gxc` → `user_a` / `linda`；`boy` / `hqh` → `user_b` / `hank`。
+- 已迁移条数：`messages` 110、`diaries` 80、`moments` 34、`couple_tasks` 16、`love_poke` 339；加上后续测试记录，当前约 `111 / 80 / 34 / 16 / 340` 条。
+- uniCloud 云存储的旧图片/语音 URL 仍公开可访问，因此保留了原始 URL，未重新上传。
+
+---
+
+## 5. 常用修改位置速查表
+
+| 想改什么 | 改哪个文件 | 具体位置 |
+| --- | --- | --- |
+| 网页标题 / iOS 主屏名称 | `index.html`、`public/manifest.json` | `HloveL` |
+| 男女主头像 | `public/static/photo1.jpg`、`photo8.jpg` | 直接覆盖文件；映射在 `src/identity.js` |
+| 「我的」页资料卡注写、徽章、专属菜单 | `src/components/MinePage.vue` | `roleDesc`、`.badge-row`、`.menu-group` |
+| 打开朋友圈/清单/日记时的生日弹层文案 | `src/App.vue`、`src/utils/birthday.js` | `triggerBirthdayEffect` |
+| 内置第一条朋友圈文案与图片 | `src/components/MomentCircle.vue` | `staticList` |
+| 默契挑战头像顺序 | `src/components/QuizGame.vue` | 头像数组 |
+| 情绪星云情话库 | `src/components/EmotionNebula.vue` | `MESSAGES` / `SUB_MESSAGES`（可被 localStorage 覆盖） |
+| 身份绑定与旧名兼容别名 | `src/identity.js` | `PROFILES` / `NAME_TO_ID` |
+| 主题与身份联动 | `src/theme.js` | `user_gender_v2` |
+| Supabase 项目地址与 key | `src/supabase.js` | `SUPABASE_URL` / `SUPABASE_KEY` |
+| 换库后清旧缓存 | `src/utils/sync.js` | `MIGRATION_KEY` |
+| CDN 缓存策略 | `public/_headers` | 根路径 `must-revalidate`，`/assets/*` 一年强缓存 |
+| Supabase 建表 / 权限 / Realtime | `supabase-setup.sql` | 整段在 SQL Editor 执行 |
+
+---
+
+## 6. Supabase 数据库规范（新库）
+
+### 6.1 初始化 / 换库步骤（SQL Editor 与 Table Editor）
+
+1. 新建 Supabase 项目（当前使用 `hank-linda`，URL `https://blrmumwafirwbkhywmew.supabase.co`）。
+2. **SQL Editor**：New query → 整段粘贴根目录 `supabase-setup.sql` → Run。脚本可重复执行（全部 `if not exists`），不会删数据。它完成：建 5 张表 + 索引、关闭 RLS、授权 `anon`/`authenticated`、把 `messages` 加入 `supabase_realtime` 发布。
+3. **Table Editor**：可查看表、手工增删改查测试数据（注意 `id` 为自增主键，无需手填；`create_time` 是毫秒时间戳）。
+4. **替换前端连接**：在 `src/supabase.js` 同时改 `SUPABASE_URL` 和 `SUPABASE_KEY`（新项目 Settings → API 里的 **publishable key**）。**只改 URL 不改 KEY 会 401，页面看起来像「还连着旧库」**。
+5. **清浏览器旧缓存**：把 `src/utils/sync.js` 的 `MIGRATION_KEY` 改一个新值（例如 `hloveL_sync_version_v2`），各设备打开时会自动清掉旧库的 localStorage 缓存并做一次全量同步。
+6. 提交推送 → 等 Cloudflare 自动部署 → 用浏览器 Network 面板确认请求域名是新库，并检查 5 张表行数。
+
+### 6.2 表结构（5 张表）
+
+**`messages`** —— 私聊消息（已加入 `supabase_realtime`，前端订阅 INSERT 实时事件）
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| id | bigint, PK | identity 自增 | |
+| sender | text not null | — | `user_a` / `user_b` |
+| content | text not null | `''` | 文本，或图片 dataURL |
+| created_at | timestamptz not null | `now()` | 增量同步字段 |
+
+索引：`idx_messages_created_at (created_at)`。
+
+**`diaries`** —— 心情日历
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| id | bigint, PK | identity 自增 | |
+| author | text | — | 兼容旧列 |
+| writer | text | — | `user_a` / `user_b` |
+| mood | text | — | 心情 Emoji |
+| content | text | — | 正文 |
+| date_str | text | — | `YYYY-MM-DD`，日历定位 |
+| images | jsonb | `'[]'::jsonb` | 配图 dataURL 数组 |
+| created_at | timestamptz not null | `now()` | 增量同步字段 |
+
+索引：`idx_diaries_date_str (date_str)`。
+
+**`moments`** —— 朋友圈
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| id | bigint, PK | identity 自增 | |
+| content | text not null | `''` | 正文 |
+| images | jsonb not null | `'[]'::jsonb` | 图片 dataURL 数组 |
+| sender | text not null | — | `user_a` / `user_b` |
+| nickname | text not null | `''` | 展示昵称 |
+| avatar | text not null | `''` | 头像路径或 URL |
+| likes | jsonb not null | `'[]'::jsonb` | 点赞人昵称数组 |
+| comments | jsonb not null | `'[]'::jsonb` | `[{nickname, content}]` |
+| create_time | bigint not null | — | **毫秒时间戳**，增量同步字段 |
+
+索引：`idx_moments_create_time (create_time desc)`。
+
+**`couple_tasks`** —— 恋爱清单打卡
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| id | bigint, PK | identity 自增 | |
+| task_id | int not null | — | 任务索引 0~99 |
+| title | text not null | `''` | 任务标题 |
+| image_url | text not null | `''` | 打卡照片 dataURL / 旧 URL |
+| create_time | bigint not null | — | 毫秒时间戳，增量同步字段 |
+| writer | text not null | `'unknown'` | `user_a` / `user_b` |
+
+索引：`idx_couple_tasks_task_id (task_id)`。
+
+**`love_poke`** —— 戳一戳
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| id | bigint, PK | identity 自增 | |
+| sender | text not null | — | `user_a` / `user_b` |
+| create_time | bigint not null | — | 毫秒时间戳 |
+| is_read | boolean not null | `false` | 接收方轮询未读并置为 true |
+
+索引：`idx_love_poke_unread (sender, is_read)`。
+
+### 6.3 权限、身份与时间字段约定
+
+- **RLS 全部关闭**，`anon` 与 `authenticated` 均 `grant all`：免登录读写，仅适合两人自用私密空间，不能直接用于公网多用户。
+- **身份统一**：`user_a`/`linda` 为女生，`user_b`/`hank` 为男生；数据库历史数据里的 `girl`/`gxc` 与 `boy`/`hqh` 已在迁移时归一化，前端 `nameOf()` 兼容旧值。
+- **时间字段两种**：`messages` / `diaries` 用 `created_at`（timestamptz），`moments` / `couple_tasks` / `love_poke` 用 `create_time`（毫秒 bigint）。增量拉取分别使用 `.gt('created_at', iso)` 与 `.gt('create_time', ms)`，勿混用。
+- **凭证**：publishable key 在 `src/supabase.js` 中，可安全暴露在前端；Service Role key **绝不写入前端或 Git**。
+
+---
+
+## 7. 浏览器缓存与增量同步
+
+目标：首次全量拉取并缓存，之后只拉新增数据，避免每次打开都拉全库。入口 `src/main.js` 会先调用 `ensureMigratedSync()`（`src/utils/sync.js`）。
+
+| localStorage 键 | 所属页面 | 缓存内容 | 增量条件 |
+| --- | --- | --- | --- |
+| `chat_history_cache` | ChatRoom | 最近消息（图片以 `[图片]` 占位） | `.gt('created_at', 最后一条时间 - 60s)`，首次 `.limit(200)` |
+| `moments_cache` / `moments_last_sync` | MomentCircle | 最多 200 条 | `.gt('create_time', lastSyncTime)`，首次 `.limit(200)` |
+| `diaries_cache` / `diaries_last_sync` | DiaryPage | 最多 300 条 | `.gt('created_at', lastSync)`，首次 `.limit(500)` |
+| `couple_tasks_cache` / `couple_tasks_last_sync` | RecordList | 最多 300 条 | `.gt('create_time', lastSync)`，首次 `.limit(500)` |
+| `hloveL_sync_version_v1` | 全局 | 迁移版本标记 | 标记变化或首次启动时清除上表 7 个键，触发全量重建 |
+| `my-space-identity` / `user_gender_v2` | 全局 | 身份 / 主题 | 不随迁移清除 |
+| `custom_chat_bg` / `quiz_best_score` | 局部 | 壁纸 / 最高分 | 本机私有，不随迁移清除 |
+
+`messages` 同时有 Realtime INSERT 订阅与轮询（活跃 3s / 静默 15s）作为断线兜底；入库统一按 `id` + `create_time_sender` 去重合并，避免重复消息。
+
+---
+
+## 8. 缓存策略与部署细节
+
+`public/_headers`（Cloudflare Workers Static Assets 按此设置响应头）：
+
+```txt
+/*
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+```
+
+> 历史坑：曾经对 `/*` 设了一年 `immutable`，导致 `index.html` 长期强缓存、改了代码页面却不变。根页面必须 `must-revalidate`，只有带哈希的 `/assets/*` 才能长缓存。
+
+`netlify.toml` 仍保留（`npm run build` → `dist` + SPA 回退）；`div[class*="netlify"]` 等屏蔽规则在 `src/assets/global.css`，勿删。
+
+---
+
+## 9. 目录结构
 
 ```
 ├── public/
-│   ├── manifest.json       # PWA 配置（standalone 模式）
-│   ├── icon.png            # 应用图标
-│   ├── sunset-bg.jpg       # 男性主题日落实景背景（已转正 + 压缩至 ~315KB）
-│   └── static/             # Linda1 静态资源（photo*.jpg / icon-*.png）
+│   ├── _headers            # CDN 缓存策略（根页面 must-revalidate）
+│   ├── manifest.json       # PWA 配置（HloveL，standalone）
+│   ├── apple-icon.svg      # PWA 图标
+│   ├── female-bg.jpg       # 治愈系背景（我的页 / 朋友圈统一使用）
+│   └── static/             # 内置素材：photo1.jpg、photo8.jpg、hello-xiaoci.jpg、icon-*.png
 ├── src/
-│   ├── assets/global.css   # 全局样式 + 双主题令牌系统（玻璃质感）+ Netlify 挂件屏蔽
+│   ├── assets/global.css   # 全局样式 + CSS 变量令牌（玻璃质感）+ Netlify 挂件屏蔽
 │   ├── components/
-│   │   ├── ChatRoom.vue    # 私聊：历史分页/实时订阅/图片消息/长按删除/壁纸
-│   │   ├── MomentCircle.vue# 朋友圈：发布/点赞/评论/删除/轮询
-│   │   ├── MinePage.vue    # 我的：资料卡/功能入口/专属密码/戳一戳
-│   │   ├── DiaryPage.vue   # 心情日历：月历/写看改/配图
-│   │   ├── RecordList.vue  # 恋爱清单：100 件小事打卡
-│   │   ├── GachaBox.vue    # 心动盲盒：摇晃动画/开奖弹窗/撒花
-│   │   └── QuizGame.vue    # 默契挑战：两阶段答题/计分/记录
+│   │   ├── MomentCircle.vue# 朋友圈（男女统一治愈系布局）：发布/点赞/评论/删除/增量同步
+│   │   ├── ChatRoom.vue    # 私聊：分页/Realtime/轮询/图片/长按删除/壁纸
+│   │   ├── MinePage.vue    # 我的（男女统一治愈系布局）：资料卡/功能宫格/专属菜单/戳一戳
+│   │   ├── DiaryPage.vue   # 心情日历：月历/写看改/配图/增量同步
+│   │   ├── RecordList.vue  # 恋爱清单：100 件小事打卡/增量同步
+│   │   ├── GachaBox.vue    # 心动盲盒
+│   │   ├── QuizGame.vue    # 默契挑战
+│   │   └── EmotionNebula.vue # 情绪星云
 │   ├── utils/
-│   │   ├── image.js        # 选图/canvas 压缩/图片识别/震动
-│   │   └── time.js         # 时间戳解析/多格式时间格式化
+│   │   ├── sync.js         # 迁移/换库后一次性清旧缓存
+│   │   ├── image.js        # 选图/canvas 压缩/震动
+│   │   └── time.js         # 时间戳解析与格式化
 │   ├── identity.js         # 身份绑定（URL 参数 → LocalStorage）
 │   ├── theme.js            # 双主题状态（随身份联动）
-│   ├── supabase.js         # Supabase 客户端单例
-│   ├── App.vue             # 首页入口 + 三 Tab + 子页路由 + 未读红点
-│   └── main.js             # 入口
-├── index.html
-├── netlify.toml            # Netlify 构建配置 + SPA 回退
-├── supabase-setup.sql      # 新表建表 + diaries 加列脚本（需手动执行）
-└── vite.config.js          # Vant 按需引入
+│   ├── supabase.js         # Supabase 客户端单例（当前新库 URL + publishable key）
+│   ├── App.vue             # 首页主题入口 + 三 Tab + 子页路由 + 生日弹层 + 未读红点
+│   └── main.js             # 入口（先执行 ensureMigratedSync）
+├── index.html              # 标题 HloveL + iOS meta
+├── wrangler.jsonc          # Cloudflare Workers 静态资源与 SPA 回退
+├── netlify.toml            # Netlify 备用部署配置
+├── supabase-setup.sql      # 5 张表完整初始化 + 权限 + Realtime
+├── vite.config.js          # Vant 按需引入
+└── .gitignore              # 忽略 node_modules / dist / .workbuddy / shots
 ```
 
-## 复刻说明（对照 Linda1）
+---
 
-| Linda1 页面 | 本项目对应 | 说明 |
-| --- | --- | --- |
-| index（主题选择入口） | App.vue 首页 | 双视角 mode-card + 入口网格 |
-| moment（朋友圈） | MomentCircle.vue | 全逻辑复刻（点赞防抖/评论/删除/60s 轮询/缓存 50 条） |
-| chat（私聊） | ChatRoom.vue | 分页/去重/自适应轮询/长按删除/壁纸 |
-| mine（我的） | MinePage.vue | 资料卡/入口/专属密码/戳一戳（3s 轮询 + 震动） |
-| diary（心情日历） | DiaryPage.vue | 24 心情/月历/写看改/9 图 |
-| record（恋爱清单） | RecordList.vue | 100 件小事逐字复刻 + 打卡 |
-| gacha（心动盲盒） | GachaBox.vue | 16 项奖池/摇晃/撒花 |
-| quiz（默契挑战） | QuizGame.vue | 5 题/两阶段/+20 连击/最高分 |
+## 10. 排错清单
 
-技术栈映射：uniCloud JQL → Supabase PostgREST；uni.chooseImage → input[file] + canvas 压缩；
-uni.vibrate → navigator.vibrate；uni.previewImage → Vant showImagePreview；
-身份映射：user_a（linda・girl）/ user_b（hank・boy），主题随身份自动联动（无需重启）。
+| 现象 | 原因与处理 |
+| --- | --- |
+| 推了代码但页面没变 | 先看 Cloudflare 构建记录是否 Ready，再按第 3 节命令核对线上 JS 文件名与文案；手机强制刷新或换无痕窗口排查 localStorage 缓存 |
+| 网站显示的还是旧库内容 | 检查 `src/supabase.js` 的 URL 和 KEY 是否**同时**为新项目；再改 `src/utils/sync.js` 的 `MIGRATION_KEY` 清旧缓存 |
+| 请求新库返回 401 | 只换了 URL 没换 publishable key |
+| 新建表报 `permission denied` | 在 SQL Editor 执行 `supabase-setup.sql`（关闭 RLS + grant all） |
+| 私聊收不到实时消息 | 确认 `messages` 已加入 `supabase_realtime` 发布；轮询仍可兜底 |
+| push 到 GitHub 不触发 Cloudflare 构建 | GitHub App「Cloudflare Workers and Pages」未授权本仓库，或 Cloudflare 构建连接断开 |
+| Cloudflare 构建报要求 Vite ≥ 6 | 保持 `vite@^6.4.6` |
+| 图片上传后显示不出来 | 检查是否用了中文/特殊字符文件名；确认字段写入的是可访问 URL 或完整 dataURL |
+| 发一条消息出现多条 | Realtime 与轮询重复插入；按 `id` 去重合并，不要两路各自 push |
 
-## 经验总结（踩坑与决策记录）
+---
 
-### 数据层
+## 11. 工程约定与经验记录
 
-| 问题 | 根因 | 做法 |
-| --- | --- | --- |
-| 发一句“你好”收到很多句 | Realtime INSERT 订阅与轮询两个通道各插一次 | 入库统一按 `id` 去重合并，只信一个数据源 |
-| 时间戳错乱 | `Date.parse` 对 ISO 8601 带/不带时区的解释不一致 | 时间字段格式归一（timestamptz 或 create_time bigint），自己写解析 + 本地格式化（`utils/time.js`） |
-| 打开页面卡顿 | 全量拉取 + 每次重渲染 | 分页 `.range()` + 本地缓存 + `v-show` 保留 Tab 状态 |
-| 新表建不出来 | 前端无法建表 | 先在 Supabase Dashboard → SQL Editor 执行 `supabase-setup.sql` |
-
-### 布局层
-
-- **Tab 栏遮挡聊天输入栏**：`van-tabbar` 默认 `fixed` 会脱离 flex 流。改 `:fixed="false"` 让 `.app-shell` 的 flex 列布局自己分配高度，输入栏与 Tab 栏不再重叠。
-- **全屏浮层与窄屏容器的冲突**：`position: fixed; inset: 0` 的子页永远按视口算，而 app-shell 限宽 480px。背景不能图省事写 `transparent`，否则宽屏露黑边。
-- **样式没生效先查类名绑定**：`.home-overlay.theme-male` 写了但模板忘了 `:class="themeClass"`，选择器永远不匹配。scoped 样式里用主题类修饰符时，必须确认根元素真的绑上了。
-
-### 主题设计
-
-- **风格迭代路径**：赛博朋克（霓虹青 + 网格线 + 等宽字体 + 全大写英文）→ iOS 深色模式（令牌系统）→ 日落液态玻璃。前两轮都是“纯灰实底卡片”，缺的是背景透出而非颜色。
-- **去装饰比加装饰便宜**：网格线、扫描线、呼吸动画统一用 `content: none` 关掉伪元素 + 删 keyframes，比逐条改颜色干净。
-- **英文标签是“不像苹果”的主因**：`LOVE::TASKS`、`MYSTERYBOX`、`◄ BACK` 这类中二标签全部中文化，视觉才真的变高级。
-- **玻璃质感三件套**：半透白背景 + `backdrop-filter: blur() saturate()` + 顶部 1px 受光描边。缺了描边就只是“半透”，不像玻璃。
-- **令牌系统价值**：第三轮从深灰改玻璃，主体只改了 `global.css` 的令牌值 + 一处背景注入，组件几乎没动。
-
-### 部署与验证
-
-- **“UI 一点没变”多数不是代码问题，而是部署延迟或本地缓存**。Netlify 爬 GitHub 自动部署需要 1–2 分钟，加上浏览器/Service Worker 缓存，很容易误判为“没改”。
-- **上线前用 `npm run preview` 先验本地产物**，确认效果再推；推完看线上 bundle 特征字符串（如 `--ios-bg`、`0a84ff`）确认部署真的完成，而不是靠眼睛猜。
-- **主题存储 key 要随语义变更而升级**：`user_gender` → `user_gender_v2`。性别映射反转后如果继用旧 key，老设备会拿着旧主题值粘住不改。
-- **图片资源先体检再入库**：微信传图往往带 EXIF 旋转（实际横躺）且体积大（4.3MB）。用 `System.Drawing` 转正 + 限宽 1280 + quality 80 压到 315KB 再放进 `public/`。
-
-### 工程约束
-
-- 图片未开通 Supabase Storage，统一 canvas 压缩为 dataURL 直存数据库——简单但会快速撞行数/容量上限，是阶段三需替换的技术债。
-- RLS Disabled 免鉴权 = 任何拿到 publishable key 的人都能读写。仅适用于两人自用的私密空间，不可直接拿去公网多用户场景。
-- 轮询（聊天 3s/15s、朋友圈 60s、戳一戳 3s）是 Realtime 断线时的兼容方案，代价是后台标签页仍会请求；已用 `document.hidden` 守卫。
-"# hank-linda-love" 
+1. **移动端锁定**：`index.html` 的 viewport 与 iOS web-app meta 不可移除；`van-tabbar` 保持 `:fixed="false"` 以免遮挡聊天输入栏。
+2. **全屏子页铺背景**：`DiaryPage` / `RecordList` / `GachaBox` / `QuizGame` 用 `position: fixed; inset: 0`，宽屏下会超出 480px 的 app-shell，背景不能写 `transparent`，避免露黑边。
+3. **主题令牌**：`src/assets/global.css` 的 `.theme-male` 定义 `--ios-*` 变量，令牌绑在根 `.app-shell`；scoped 样式带 `[data-v-xxx]` 天然覆盖全局默认玻璃规则。无障碍：`prefers-reduced-transparency` 用实底深色，`prefers-reduced-motion` 仅保留透明度变化。
+4. **角色与文案统一**：`MinePage.vue` 与 `MomentCircle.vue` 均固定 `theme-female` 视觉，避免两套维护成本；新增文案时不要重新引入按性别分叉的模板。
+5. **上线前验证**：`npm run build` → push → 核对线上 bundle 特征字符串；不要靠肉眼猜是否部署完成。
+6. **图片资源先体检再入库**：微信图片常有 EXIF 旋转且体积大，先转正 + 限宽 1280 + quality 80 再放进 `public/`。
+7. **密钥边界**：`publishable key` 可在前端使用；`Service Role key` 永不写入前端代码、README 或记忆文件。
