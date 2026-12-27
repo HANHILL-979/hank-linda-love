@@ -8,5 +8,8 @@ shots/
 # 截图临时文件（仅项目根目录；public/ 下的 PWA 图标需入库）
 /*.png
 
+# 联网搜图时的临时候选图（人工挑选后落到 public/static/gacha/）
+searched-images/
+
 # 临时生成脚本
 .icon_gen.js

@@ -1,130 +1,254 @@
 <script setup>
-import { ref, computed } from 'vue'
-import { theme } from '../theme'
+/*
+ * 心动盲盒 · Stride One 风格重构
+ * 参考：Stride One「3D bar turns, travels down the page and lands in the shop」
+ *      + MotionSites Smoothie Slider（切换时整屏换色、大字、产品居中）
+ *      + Vasari Shelf Hero（3D 转动展示封面）
+ * 形式：暖沙色整屏、超大轮廓序号、顶部胶囊导航、竖排圆形控制、
+ *      中央 3D 图片卡片旋转下落落进 shop 槽、左右滑像开盲盒一样切换。
+ * 每个盲盒对应一张真实图片（联网取自 Unsplash，落在 public/static/gacha/）。
+ */
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { vibrate } from '../utils/image'
 
 const emit = defineEmits(['close'])
 
-const isShaking = ref(false)
-const showResult = ref(false)
-const currentPrize = ref({})
-
-const themeClass = computed(() => (theme.value === 'male' ? 'theme-male' : 'theme-female'))
-
-// 🎁 超甜的内置盲盒奖池（完整复刻 Linda1 prizePool）
-const prizePool = [
-  { type: '🍽️ 今日吃什么', title: '三选一去吃', desc: '今晚三选一：火锅/烤肉/小吃摊，抽中者选。', emoji: '🍜', color: '#f6d365' },
-  { type: '🥤 立刻投喂', title: '点一杯奶茶', desc: '现在给对方点一杯指定口味的奶茶或果茶。', emoji: '🧋', color: '#ffecd2' },
-  { type: '🍰 甜品预约', title: '去吃小甜品', desc: '这周内找时间一起吃蛋糕/冰淇淋。', emoji: '🍰', color: '#ffdfba' },
-  { type: '🍢 街边小吃', title: '买一份小吃', desc: '见面时主动买一份路边小吃给对方。', emoji: '🌭', color: '#ffb199' },
-  { type: '🧺 零食补给', title: '补一袋零食', desc: '给对方买一小袋喜欢的零食或饮料。', emoji: '🛍️', color: '#c2e9fb' },
-  { type: '🌃 晚风散步', title: '走一段路', desc: '今晚一起散步 20 分钟，聊两件今天的事。', emoji: '🌙', color: '#8fd3f4' },
-  { type: '📞 语音时光', title: '打 10 分钟电话', desc: '睡前打个 10 分钟语音，互道晚安。', emoji: '☎️', color: '#a8edea' },
-  { type: '💬 一句话', title: '说一句喜欢你', desc: '给对方发一句真诚的情话，不准敷衍。', emoji: '💌', color: '#f6d365' },
-  { type: '🎁 小礼物', title: '送个小物件', desc: '送一个 20 元内的小礼物（发夹/钥匙扣/小零食）。', emoji: '🎁', color: '#fccb90' },
-  { type: '📸 记录今天', title: '拍一张合照', desc: '今天拍一张合照或同款姿势照片留念。', emoji: '📷', color: '#a18cd1' },
-  { type: '🤝 小互动', title: '牵手 5 分钟', desc: '见面时十指紧扣走 5 分钟。', emoji: '👫', color: '#fca3cc' },
-  { type: '🫂 拥抱充电', title: '抱一下 30 秒', desc: '见面时给对方一个 30 秒的拥抱。', emoji: '🤗', color: '#ff6b81' },
-  { type: '📝 小纸条', title: '写一张便签', desc: '写一句暖心话，拍照发给对方或当面给。', emoji: '📝', color: '#cfd9df' },
-  { type: '🎵 分享一首歌', title: '发一首歌', desc: '分享一首最近常听的歌，说一句为什么喜欢。', emoji: '🎵', color: '#c2e9fb' },
-  { type: '🧹 小帮忙', title: '做件小事', desc: '今天帮对方做一件小事（拿外卖/拎包/倒水）。', emoji: '🧸', color: '#fbc2eb' },
-  { type: '🌇 今日约会', title: '安排个小约会', desc: '这周内找个轻松地点见面或视频。', emoji: '🌆', color: '#ff9a9e' },
+const categories = [
+  { key: 'all', label: '全部' },
+  { key: 'eat', label: '吃点什么' },
+  { key: 'together', label: '腻在一起' },
+  { key: 'little', label: '小惊喜' },
 ]
 
-// 🎲 点击抽盲盒
-function startDraw() {
-  if (isShaking.value) return
-  // 1. 触发物理震动（增加真实感）
-  vibrate(400)
-  // 2. 开始摇晃动画
-  isShaking.value = true
-  // 3. 模拟拆盲盒的过程（等待 1.5 秒）
-  setTimeout(() => {
-    isShaking.value = false
-    openBox()
-  }, 1500)
+// 🎁 16 个盲盒，每个都有专属配图、英文名、主色与整屏底色
+const prizePool = [
+  { en: 'HOT POT', type: '🍽️ 今日吃什么', title: '三选一去吃', desc: '今晚三选一：火锅/烤肉/小吃摊，抽中者选。', img: '/static/gacha/hotpot.jpg', cat: 'eat', accent: '#b8402f', bg: '#d9a441' },
+  { en: 'MILK TEA', type: '🥤 立刻投喂', title: '点一杯奶茶', desc: '现在给对方点一杯指定口味的奶茶或果茶。', img: '/static/gacha/milktea.jpg', cat: 'eat', accent: '#a76a3f', bg: '#dcae5c' },
+  { en: 'SWEET', type: '🍰 甜品预约', title: '去吃小甜品', desc: '这周内找时间一起吃蛋糕/冰淇淋。', img: '/static/gacha/dessert.jpg', cat: 'eat', accent: '#d1758f', bg: '#e0b26a' },
+  { en: 'STREET', type: '🍢 街边小吃', title: '买一份小吃', desc: '见面时主动买一份路边小吃给对方。', img: '/static/gacha/streetfood.jpg', cat: 'eat', accent: '#c2622f', bg: '#d8a24a' },
+  { en: 'SNACKS', type: '🧺 零食补给', title: '补一袋零食', desc: '给对方买一小袋喜欢的零食或饮料。', img: '/static/gacha/snacks.jpg', cat: 'eat', accent: '#8b7b3c', bg: '#d5ab58' },
+  { en: 'NIGHT WALK', type: '🌃 晚风散步', title: '走一段路', desc: '今晚一起散步 20 分钟，聊两件今天的事。', img: '/static/gacha/walk.jpg', cat: 'together', accent: '#5a6a86', bg: '#cfa45b' },
+  { en: 'CALL ME', type: '📞 语音时光', title: '打 10 分钟电话', desc: '睡前打个 10 分钟语音，互道晚安。', img: '/static/gacha/call.jpg', cat: 'together', accent: '#6b5a86', bg: '#c99a63' },
+  { en: 'LOVE NOTE', type: '💬 一句话', title: '说一句喜欢你', desc: '给对方发一句真诚的情话，不准敷衍。', img: '/static/gacha/loveletter.jpg', cat: 'little', accent: '#a15a5a', bg: '#d8a45f' },
+  { en: 'LITTLE GIFT', type: '🎁 小礼物', title: '送个小物件', desc: '送一个 20 元内的小礼物（发夹/钥匙扣/小零食）。', img: '/static/gacha/gift.jpg', cat: 'little', accent: '#9a6b3f', bg: '#d7a955' },
+  { en: 'OUR PHOTO', type: '📸 记录今天', title: '拍一张合照', desc: '今天拍一张合照或同款姿势照片留念。', img: '/static/gacha/phototogether.jpg', cat: 'together', accent: '#7a6a58', bg: '#d2a05c' },
+  { en: 'HOLD HANDS', type: '🤝 小互动', title: '牵手 5 分钟', desc: '见面时十指紧扣走 5 分钟。', img: '/static/gacha/hands.jpg', cat: 'together', accent: '#b0695c', bg: '#d9a85d' },
+  { en: 'BIG HUG', type: '🫂 拥抱充电', title: '抱一下 30 秒', desc: '见面时给对方一个 30 秒的拥抱。', img: '/static/gacha/hug.jpg', cat: 'together', accent: '#a86a72', bg: '#dbb06b' },
+  { en: 'STICKY NOTE', type: '📝 小纸条', title: '写一张便签', desc: '写一句暖心话，拍照发给对方或当面给。', img: '/static/gacha/note.jpg', cat: 'little', accent: '#7d8a6a', bg: '#d3a95e' },
+  { en: 'ONE SONG', type: '🎵 分享一首歌', title: '发一首歌', desc: '分享一首最近常听的歌，说一句为什么喜欢。', img: '/static/gacha/music.jpg', cat: 'little', accent: '#5c6c8a', bg: '#cba05f' },
+  { en: 'SMALL FAVOR', type: '🧹 小帮忙', title: '做件小事', desc: '今天帮对方做一件小事（拿外卖/拎包/倒水）。', img: '/static/gacha/coffee.jpg', cat: 'little', accent: '#8b6a4a', bg: '#d6a75b' },
+  { en: 'DATE NIGHT', type: '🌇 今日约会', title: '安排个小约会', desc: '这周内找个轻松地点见面或视频。', img: '/static/gacha/date.jpg', cat: 'together', accent: '#a0523f', bg: '#d7a24c' },
+]
+
+const cat = ref('all')
+const currentIndex = ref(0)
+const soundOn = ref(false)
+const showResult = ref(false)
+const result = ref({})
+const resultNo = ref('01')
+const isTraveling = ref(false)
+const travelKey = ref(0)
+const dragOffset = ref(0)
+let dragging = false
+let dragStartX = 0
+let travelTimer = null
+
+const visiblePool = computed(() => (cat.value === 'all' ? prizePool : prizePool.filter((p) => p.cat === cat.value)))
+const current = computed(() => visiblePool.value[currentIndex.value] || prizePool[0])
+const numberLabel = computed(() => String(currentIndex.value + 1).padStart(2, '0'))
+const stageStyle = computed(() => ({ '--stage-bg': current.value.bg, '--accent': current.value.accent }))
+const cardTransform = computed(() => ({
+  transform: `translateX(${dragOffset.value}px) rotateY(${-14 + dragOffset.value / 6}deg) rotateX(6deg) rotateZ(-6deg)`,
+}))
+
+function haptic(ms) {
+  if (soundOn.value) vibrate(ms)
 }
 
-// 🎁 开奖逻辑
+// 切换：卡片旋转 + 沿页面下落，落进底部 shop 槽
+function playTravel() {
+  isTraveling.value = true
+  travelKey.value++
+  if (travelTimer) clearTimeout(travelTimer)
+  travelTimer = setTimeout(() => { isTraveling.value = false }, 660)
+}
+
+function go(dir) {
+  const pool = visiblePool.value
+  if (isTraveling.value || pool.length < 2) return
+  currentIndex.value = (currentIndex.value + dir + pool.length) % pool.length
+  haptic(12)
+  playTravel()
+}
+
+function setCat(key) {
+  if (cat.value === key) return
+  cat.value = key
+  currentIndex.value = 0
+  haptic(12)
+  playTravel()
+}
+
+// 🎲 随机开盲盒：先让卡片转一圈落下，再翻出结果
 function openBox() {
-  const randomIndex = Math.floor(Math.random() * prizePool.length)
-  currentPrize.value = prizePool[randomIndex]
-  // 再次震动提示开奖，并弹出结果
-  vibrate(15)
-  showResult.value = true
+  if (isTraveling.value) return
+  haptic(400)
+  playTravel()
+  if (travelTimer) clearTimeout(travelTimer)
+  travelTimer = setTimeout(() => {
+    const pool = visiblePool.value
+    const picked = pool[Math.floor(Math.random() * pool.length)]
+    result.value = picked
+    resultNo.value = String(prizePool.indexOf(picked) + 1).padStart(2, '0')
+    showResult.value = true
+    isTraveling.value = false
+    haptic(18)
+  }, 620)
 }
 
-// ❌ 关闭弹窗
 function closeResult() {
   showResult.value = false
 }
 
-function goBack() {
-  emit('close')
+// ---- 左右滑 / 拖拽（触屏与鼠标共用 pointer 事件） ----
+function onPointerDown(e) {
+  if (isTraveling.value || showResult.value) return
+  dragging = true
+  dragStartX = e.clientX
+  try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch (err) { /* 忽略 */ }
 }
+function onPointerMove(e) {
+  if (!dragging) return
+  dragOffset.value = Math.max(-130, Math.min(130, e.clientX - dragStartX))
+}
+function onPointerUp() {
+  if (!dragging) return
+  const d = dragOffset.value
+  dragging = false
+  dragOffset.value = 0
+  if (Math.abs(d) > 55) go(d < 0 ? 1 : -1)
+}
+
+function onKeydown(e) {
+  if (showResult.value) {
+    if (e.key === 'Escape') closeResult()
+    return
+  }
+  if (e.key === 'ArrowLeft') go(-1)
+  else if (e.key === 'ArrowRight') go(1)
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBox() }
+  else if (e.key === 'Escape') emit('close')
+}
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+  if (travelTimer) clearTimeout(travelTimer)
+})
 </script>
 
 <template>
-  <div class="gacha-page" :class="themeClass">
-    <!-- 导航栏（双主题） -->
-    <template v-if="theme !== 'male'">
-      <div class="nav-bar">
-        <span class="back-btn" @click="goBack">❮ 返回</span>
-        <span class="title">心动盲盒 🎁</span>
-        <span class="placeholder"></span>
-      </div>
-    </template>
-    <template v-else>
-      <div class="nav-bar console-bar">
-        <span class="back-btn" @click="goBack">❮ 返回</span>
-        <span class="title">心动盲盒 🎁</span>
-        <span class="placeholder"></span>
-      </div>
-    </template>
+  <div class="gacha-page" :style="stageStyle">
+    <div class="grain" aria-hidden="true"></div>
 
-    <div class="gacha-stage">
-      <div class="tips">不知道今天干嘛？抽个盲盒吧！</div>
-
-      <div class="box-container" :class="{ shaking: isShaking }" @click="startDraw">
-        <div class="magic-box">
-          <span class="box-emoji">📦</span>
+    <div class="frame">
+      <!-- 顶部：品牌 / 胶囊导航 / 音效与抽取 -->
+      <header class="top-row">
+        <div class="brand" @click="emit('close')" role="button" aria-label="返回">
+          <span class="brand-dot">H</span>
+          <span class="brand-name">HloveL</span>
         </div>
-        <div class="box-shadow"></div>
+        <nav class="pills" aria-label="盲盒分类">
+          <button
+            v-for="c in categories"
+            :key="c.key"
+            class="pill"
+            :class="{ on: cat === c.key }"
+            @click="setCat(c.key)"
+          >{{ c.label }}</button>
+        </nav>
+        <div class="top-actions">
+          <button class="sound-btn" :class="{ on: soundOn }" @click="soundOn = !soundOn" :aria-label="soundOn ? '关闭震动' : '开启震动'">
+            {{ soundOn ? 'ON' : 'OFF' }}
+          </button>
+          <button class="close-btn" @click="emit('close')" aria-label="退出心动盲盒">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- 大标题 + 超大轮廓序号 -->
+      <div class="hero-copy">
+        <h1>REAL LOVE,<br />FIRST</h1>
+        <p>一天一个小心愿 · 左右滑动挑选</p>
+      </div>
+      <div class="ghost-num" aria-hidden="true">{{ numberLabel }}</div>
+
+      <!-- 中央 3D 卡片舞台 -->
+      <div
+        class="card-stage"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerUp"
+      >
+        <div :key="travelKey" class="card-travel" :class="{ landing: isTraveling }">
+          <div class="card-3d" :style="cardTransform" @click="openBox" role="button" aria-label="开启今日惊喜">
+            <img :src="current.img" :alt="current.title" draggable="false" />
+            <div class="card-shine"></div>
+            <span class="card-tag">{{ current.en }}</span>
+            <span class="card-index">{{ numberLabel }}</span>
+          </div>
+          <div class="card-shadow"></div>
+        </div>
       </div>
 
-      <button
-        class="draw-btn"
-        :class="{ 'btn-disabled': isShaking, 'console-btn': theme === 'male' }"
-        @click="startDraw"
-      >
-        {{ isShaking ? '正在开启...' : '🔮 开启今日惊喜' }}
+      <!-- 落点：卡片落进的小铺子 -->
+      <div class="shop-slot" :class="{ receiving: isTraveling }">
+        <span class="shop-line"></span>
+        <span class="shop-label">THE LITTLE SHOP</span>
+        <span class="shop-line"></span>
+      </div>
+
+      <!-- 当前盲盒信息 -->
+      <div class="meta">
+        <span class="meta-type">{{ current.type }}</span>
+        <span class="meta-title">{{ current.title }}</span>
+      </div>
+
+      <!-- 右侧竖排控制 -->
+      <div class="side-controls">
+        <button class="round-ctrl" @click="go(-1)" aria-label="上一个盲盒">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7" /></svg>
+        </button>
+        <button class="round-ctrl center" @click="openBox" aria-label="开启盲盒">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><circle cx="12" cy="12" r="4" /></svg>
+        </button>
+        <button class="round-ctrl" @click="go(1)" aria-label="下一个盲盒">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+        </button>
+        <span class="side-hint">LOVE, EAT, STAY<br />NOTHING TO RUSH</span>
+      </div>
+
+      <!-- 底部主按钮 -->
+      <button class="draw-btn" @click="openBox">
+        <span>开启今日惊喜</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </button>
     </div>
 
-    <!-- 开奖弹窗 -->
-    <div v-if="showResult" class="result-overlay" @click="closeResult">
-      <div class="result-card" :class="{ 'console-card': theme === 'male' }" @click.stop>
-        <div class="card-header">
-          <div class="glow-bg"></div>
-          <span class="result-emoji">{{ currentPrize.emoji }}</span>
+    <!-- 开奖：同风格大图结果层 -->
+    <div v-if="showResult" class="result-overlay" :style="{ '--accent': result.accent }" @click="closeResult">
+      <div class="result-card" @click.stop>
+        <div class="result-img-wrap">
+          <img :src="result.img" :alt="result.title" />
+          <span class="result-num">{{ resultNo }}</span>
         </div>
-
-        <div class="card-body">
-          <span class="prize-type" :style="{ color: currentPrize.color }">{{ currentPrize.emoji }} {{ currentPrize.type }}</span>
-          <span class="prize-title">{{ currentPrize.desc }}</span>
+        <div class="result-body">
+          <span class="result-type">{{ result.type }}</span>
+          <h2>{{ result.title }}</h2>
+          <p>{{ result.desc }}</p>
+          <button class="accept-btn" @click="closeResult">美滋滋地收下 🥰</button>
         </div>
-
-        <button class="accept-btn" :class="{ 'console-btn': theme === 'male' }" @click="closeResult">
-          {{ theme === 'male' ? 'CONFIRM' : '美滋滋地收下 🥰' }}
-        </button>
-      </div>
-
-      <div class="confetti-box">
-        <span class="confetti c1">✨</span>
-        <span class="confetti c2">🎉</span>
-        <span class="confetti c3">⭐</span>
-        <span class="confetti c4">✨</span>
-        <span class="confetti c5">🎊</span>
       </div>
     </div>
   </div>
@@ -135,263 +259,331 @@ function goBack() {
   position: fixed;
   inset: 0;
   z-index: 100;
-  display: flex;
-  flex-direction: column;
+  background: var(--stage-bg);
+  color: #fdf6e8;
   overflow: hidden;
+  transition: background-color 0.6s ease;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
-.theme-female {
-  background: linear-gradient(135deg, #fffdf5 0%, #ffe7ef 100%);
-  color: #4b3046;
+/* 纸张颗粒：不用模糊，保持背景清晰 */
+.grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.5) 0.6px, transparent 0.7px),
+    radial-gradient(rgba(60, 30, 0, 0.24) 0.6px, transparent 0.7px);
+  background-size: 9px 9px, 13px 13px;
+  background-position: 0 0, 5px 7px;
 }
-/* 全屏浮层直接铺日落实景，与 app-shell 同款暗化渐变，避免宽屏露出黑边 */
-.theme-male {
-  background:
-    linear-gradient(180deg, rgba(8, 12, 28, 0.30) 0%, rgba(8, 12, 28, 0.46) 55%, rgba(8, 12, 28, 0.62) 100%),
-    url('/sunset-bg.jpg') center / cover no-repeat;
-  color: var(--ios-text);
-}
-.theme-male::before {
-  content: none; /* iOS 风格：无网格装饰线 */
-}
-.gacha-page > * { position: relative; z-index: 1; }
-
-/* 自定义导航栏 */
-.nav-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 20px 0;
-  height: 44px;
-}
-.back-btn { font-size: 16px; color: #ff6b81; font-weight: 500; width: 60px; cursor: pointer; }
-.title { font-size: 18px; font-weight: bold; color: #4b3046; }
-.placeholder { width: 60px; text-align: right; }
-.console-bar .back-btn { color: var(--ios-accent); font-size: 14px; }
-.console-bar .title { color: var(--ios-text); }
-.console-bar .placeholder { color: var(--ios-text-2); font-size: 12px; }
-
-/* 盲盒舞台区 */
-.gacha-stage {
-  flex: 1;
+.frame {
+  position: relative;
+  max-width: 480px;
+  height: 100%;
+  margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding-bottom: 10vh;
-}
-.tips { font-size: 16px; color: #8a7da6; margin-bottom: 40px; letter-spacing: 1px; }
-.theme-male .tips { color: var(--ios-text-2); }
-
-.box-container { position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
-
-.magic-box {
-  width: 150px;
-  height: 150px;
-  background: #fff;
-  border-radius: 30px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  box-shadow: 0 20px 50px rgba(255, 107, 129, 0.2);
-  border: 4px solid #fff;
-  animation: float 3s ease-in-out infinite; /* 平时缓慢悬浮 */
-  z-index: 2;
-}
-.theme-male .magic-box {
-  background: var(--ios-surface);
-  border-radius: 32px;
-  border: none;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-}
-.box-emoji { font-size: 80px; }
-
-.box-shadow {
-  width: 100px;
-  height: 15px;
-  background: rgba(0, 0, 0, 0.06);
-  border-radius: 50%;
-  margin-top: 20px;
-  animation: shadowFloat 3s ease-in-out infinite;
-}
-.theme-male .box-shadow { background: rgba(120, 120, 128, 0.35); border-radius: 50%; }
-
-/* 平时悬浮动画 */
-@keyframes float {
-  0% { transform: translateY(0px); }
-  50% { transform: translateY(-15px); }
-  100% { transform: translateY(0px); }
-}
-@keyframes shadowFloat {
-  0% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(0.8); opacity: 0.5; }
-  100% { transform: scale(1); opacity: 1; }
 }
 
-/* 狂暴摇晃动画（点击后触发） */
-.shaking .magic-box { animation: hardShake 0.4s infinite; }
-.shaking .box-shadow { animation: none; opacity: 0.5; }
-
-@keyframes hardShake {
-  0% { transform: translate(1px, 1px) rotate(0deg) scale(1); }
-  10% { transform: translate(-3px, -2px) rotate(-5deg) scale(1.05); }
-  20% { transform: translate(-3px, 0px) rotate(5deg) scale(1.05); }
-  30% { transform: translate(3px, 2px) rotate(0deg) scale(1.05); }
-  40% { transform: translate(1px, -1px) rotate(5deg) scale(1.05); }
-  50% { transform: translate(-1px, 2px) rotate(-5deg) scale(1.05); }
-  60% { transform: translate(-3px, 1px) rotate(0deg) scale(1.05); }
-  70% { transform: translate(3px, 1px) rotate(-5deg) scale(1.05); }
-  80% { transform: translate(-1px, -1px) rotate(5deg) scale(1.05); }
-  90% { transform: translate(1px, 2px) rotate(0deg) scale(1.05); }
-  100% { transform: translate(1px, -2px) rotate(-5deg) scale(1.05); }
+/* ---- 顶部 ---- */
+.top-row { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.brand { display: flex; align-items: center; gap: 7px; cursor: pointer; flex-shrink: 0; }
+.brand-dot {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: #1c1c1e; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 800; letter-spacing: -0.02em;
 }
-
-/* 抽奖按钮 */
-.draw-btn {
-  margin-top: 60px;
-  width: 220px;
-  height: 50px;
-  background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
-  color: #fff;
-  font-size: 16px;
-  font-weight: bold;
-  border-radius: 25px;
-  box-shadow: 0 8px 20px rgba(255, 154, 158, 0.4);
-  border: none;
-  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
-  cursor: pointer;
-  font-family: inherit;
-}
-.console-btn.draw-btn {
-  background: var(--ios-accent);
-  color: #ffffff;
+.brand-name { font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: #2b1c0e; }
+.pills {
+  display: flex; align-items: center; gap: 2px;
+  margin: 0 auto;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 999px;
-  box-shadow: 0 8px 20px rgba(10, 132, 255, 0.35);
+  background: rgba(255, 255, 255, 0.16);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.draw-btn:active { transform: scale(0.95); }
-.btn-disabled { background: #ccc; box-shadow: none; pointer-events: none; }
+.pills::-webkit-scrollbar { display: none; }
+.pill {
+  flex-shrink: 0;
+  padding: 6px 9px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(43, 28, 14, 0.72);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.pill.on { background: #1c1c1e; color: #fff; }
+.top-actions { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
+.close-btn {
+  position: relative;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: #1c1c1e;
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s;
+}
+.close-btn::after { content: ""; position: absolute; inset: -7px; } /* 44pt 热区 */
+.close-btn:active { transform: scale(0.88); }
+.close-btn svg { width: 15px; height: 15px; }
+.sound-btn {
+  min-width: 44px; height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(43, 28, 14, 0.45);
+  background: transparent;
+  color: #2b1c0e;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+  font-family: inherit;
+  cursor: pointer;
+}
+.sound-btn.on { background: #1c1c1e; color: #fff; border-color: #1c1c1e; }
 
-/* 开奖弹窗（毛玻璃） */
+/* ---- 大标题 / 轮廓序号 ---- */
+.hero-copy { position: relative; z-index: 2; margin-top: 34px; flex-shrink: 0; }
+.hero-copy h1 {
+  margin: 0;
+  font-size: clamp(30px, 9vw, 44px);
+  line-height: 0.98;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #fdf6e8;
+  text-shadow: 0 1px 12px rgba(80, 45, 0, 0.18);
+}
+.hero-copy p {
+  margin: 12px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: rgba(43, 28, 14, 0.72);
+  font-weight: 600;
+}
+.ghost-num {
+  position: absolute;
+  top: 19%;
+  left: 50%;
+  transform: translateX(-42%);
+  z-index: 0;
+  font-size: clamp(215px, 66vw, 300px);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.86);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+/* ---- 3D 卡片舞台 ---- */
+.card-stage {
+  position: relative;
+  z-index: 3;
+  flex: 1;
+  min-height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1100px;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.card-stage:active { cursor: grabbing; }
+.card-travel {
+  position: relative;
+  transform-style: preserve-3d;
+  animation: barTravel 0.66s cubic-bezier(0.22, 0.9, 0.24, 1) both;
+}
+@keyframes barTravel {
+  0%   { transform: translateY(-170px) rotateZ(-28deg) rotateY(80deg) scale(0.86); opacity: 0; }
+  55%  { transform: translateY(16px) rotateZ(6deg) rotateY(-6deg) scale(1.03); opacity: 1; }
+  78%  { transform: translateY(-8px) rotateZ(-3deg) rotateY(-2deg) scale(0.99); }
+  100% { transform: translateY(0) rotateZ(0) rotateY(0) scale(1); opacity: 1; }
+}
+.card-3d {
+  position: relative;
+  width: clamp(168px, 46vw, 210px);
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  box-shadow: 0 26px 44px rgba(60, 32, 0, 0.34), 0 2px 6px rgba(0, 0, 0, 0.18);
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  will-change: transform;
+  transition: transform 0.18s ease-out;
+}
+.card-3d img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.card-shine {
+  position: absolute; inset: 0;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 38%, rgba(0, 0, 0, 0.16) 100%);
+  pointer-events: none;
+}
+.card-tag {
+  position: absolute; left: 10px; bottom: 10px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(28, 28, 30, 0.72);
+  color: #fff;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.1em;
+}
+.card-index {
+  position: absolute; right: 10px; top: 8px;
+  font-size: 12px; font-weight: 800; color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.card-shadow {
+  position: absolute;
+  left: 50%; bottom: -26px;
+  transform: translateX(-50%);
+  width: 70%; height: 18px;
+  border-radius: 50%;
+  background: rgba(50, 26, 0, 0.28);
+  filter: blur(9px);
+}
+
+/* ---- 落点 shop 槽 ---- */
+.shop-slot {
+  position: relative;
+  z-index: 2;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin: 0 auto 8px;
+  flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+.shop-slot.receiving { transform: scale(1.08); }
+.shop-line { width: 34px; height: 1px; background: rgba(43, 28, 14, 0.42); }
+.shop-label { font-size: 9px; font-weight: 700; letter-spacing: 0.22em; color: rgba(43, 28, 14, 0.72); }
+
+.meta { text-align: center; flex-shrink: 0; margin-bottom: 10px; z-index: 2; position: relative; }
+.meta-type { display: block; font-size: 11px; letter-spacing: 0.1em; color: rgba(43, 28, 14, 0.78); font-weight: 700; }
+.meta-title { display: block; margin-top: 3px; font-size: 19px; font-weight: 800; color: #2b1c0e; }
+
+/* ---- 右侧竖排控制 ---- */
+.side-controls {
+  position: absolute;
+  right: 14px;
+  top: 44%;
+  z-index: 4;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.round-ctrl {
+  position: relative;
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(43, 28, 14, 0.4);
+  background: rgba(255, 255, 255, 0.2);
+  color: #2b1c0e;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s, background 0.2s;
+}
+.round-ctrl::after { content: ""; position: absolute; inset: -5px; } /* 44pt 热区 */
+.round-ctrl:active { transform: scale(0.9); }
+.round-ctrl svg { width: 16px; height: 16px; }
+.round-ctrl.center {
+  width: 42px; height: 42px;
+  background: #1c1c1e;
+  color: #fff;
+  border-color: #1c1c1e;
+}
+.round-ctrl.center svg { width: 19px; height: 19px; }
+.side-hint {
+  margin-top: 12px;
+  writing-mode: vertical-rl;
+  font-size: 8px;
+  letter-spacing: 0.16em;
+  line-height: 1.7;
+  color: rgba(43, 28, 14, 0.7);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---- 底部主按钮 ---- */
+.draw-btn {
+  flex-shrink: 0;
+  width: 100%;
+  height: 50px;
+  border: none;
+  border-radius: 999px;
+  background: #1c1c1e;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: inherit;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), background 0.2s;
+}
+.draw-btn:active { transform: scale(0.97); }
+.draw-btn svg { width: 18px; height: 18px; }
+
+/* ---- 开奖结果 ---- */
 .result-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(8px);
-  z-index: 999;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  animation: fadeIn 0.3s ease-out;
+  inset: 0;
+  z-index: 200;
+  background: rgba(35, 20, 6, 0.72);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  animation: fadeIn 0.28s ease-out;
 }
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .result-card {
-  width: 80%;
-  background: #fff;
-  border-radius: 30px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
-  animation: popUp 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
-  position: relative;
-  z-index: 1000;
-  padding-bottom: 25px;
-}
-.console-card {
-  background: var(--ios-surface);
-  border-radius: 16px;
-  border: none;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-}
-@keyframes popUp {
-  from { transform: scale(0.6); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
-
-.card-header {
-  width: 100%;
-  height: 120px;
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: #fffafb;
-  overflow: hidden;
-}
-.console-card .card-header { background: var(--ios-surface-2); }
-.glow-bg {
-  position: absolute;
-  width: 150px;
-  height: 150px;
-  background: radial-gradient(circle, rgba(255, 218, 224, 1) 0%, rgba(255, 255, 255, 0) 70%);
-  animation: pulse 2s infinite alternate;
-}
-@keyframes pulse {
-  0% { transform: scale(1); opacity: 0.8; }
-  100% { transform: scale(1.5); opacity: 0.3; }
-}
-
-.result-emoji {
-  font-size: 60px;
-  z-index: 2;
-  text-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
-  animation: dropDown 0.5s ease-out;
-}
-@keyframes dropDown {
-  from { transform: translateY(-50px) scale(0.5); opacity: 0; }
-  to { transform: translateY(0) scale(1); opacity: 1; }
-}
-
-.card-body { padding: 20px 25px; text-align: center; display: flex; flex-direction: column; align-items: center; }
-.prize-type { font-size: 14px; font-weight: 800; margin-bottom: 12px; letter-spacing: 1px; }
-.prize-title { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 15px; }
-.prize-desc { font-size: 14px; color: #666; line-height: 1.6; }
-.console-card .prize-title { color: var(--ios-text); }
-.console-card .prize-desc { color: var(--ios-text-2); }
-
-.accept-btn {
-  margin-top: 10px;
-  width: 80%;
-  height: 44px;
-  background: linear-gradient(135deg, #ffb7c5, #ffd93d);
-  color: #5a3947;
-  font-size: 15px;
-  font-weight: bold;
+  width: min(340px, 100%);
+  background: #f7ecd6;
   border-radius: 22px;
-  border: none;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+  animation: resultPop 0.42s cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
+}
+@keyframes resultPop { from { transform: translateY(40px) scale(0.88); opacity: 0; } to { transform: none; opacity: 1; } }
+.result-img-wrap { position: relative; height: 230px; overflow: hidden; }
+.result-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.result-num {
+  position: absolute; right: 14px; top: 10px;
+  font-size: 42px; font-weight: 800; line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.9);
+}
+.result-body { padding: 20px 22px 24px; text-align: center; }
+.result-type { font-size: 11px; letter-spacing: 0.12em; font-weight: 800; color: var(--accent, #a0523f); }
+.result-body h2 { margin: 8px 0 8px; font-size: 23px; font-weight: 800; color: #2b1c0e; }
+.result-body p { margin: 0 0 18px; font-size: 13px; line-height: 1.7; color: #6b533a; }
+.accept-btn {
+  width: 100%; height: 46px;
+  border: none; border-radius: 999px;
+  background: #1c1c1e; color: #fff;
+  font-size: 14px; font-weight: 700; font-family: inherit;
   cursor: pointer;
-  font-family: inherit;
 }
-.console-btn.accept-btn { background: var(--ios-accent); color: #ffffff; border-radius: 999px; }
+.accept-btn:active { transform: scale(0.97); }
 
-/* 满屏撒花特效 */
-.confetti-box { position: absolute; width: 100%; height: 100%; pointer-events: none; overflow: hidden; top: 0; left: 0; }
-.confetti { position: absolute; font-size: 24px; top: -50px; animation: fall 3s linear infinite; }
-.c1 { left: 15%; animation-delay: 0s; }
-.c2 { left: 35%; animation-delay: 0.5s; font-size: 30px; }
-.c3 { left: 55%; animation-delay: 0.2s; }
-.c4 { left: 75%; animation-delay: 0.8s; font-size: 20px; }
-.c5 { left: 90%; animation-delay: 0.4s; }
-
-@keyframes fall {
-  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-  100% { transform: translateY(100vh) rotate(360deg); opacity: 0; }
+/* 更窄的手机：压缩标题与卡片，保留全部功能 */
+@media (max-width: 380px) {
+  .hero-copy { margin-top: 22px; }
+  .card-3d { width: 158px; }
+  .side-controls { right: 8px; }
+  .pill { padding: 6px 7px; font-size: 10px; }
 }
 
-/* 无障碍：减弱动态效果时关闭悬浮/摇晃/撒花位移，保留淡入 */
+/* 门禁：减弱动态时保留淡入，去掉位移与 3D 行程 */
 @media (prefers-reduced-motion: reduce) {
-  .magic-box { animation: none; }
-  .box-shadow { animation: none; }
-  .shaking .magic-box { animation: fadeIn 0.4s ease-in-out infinite alternate; }
-  .result-emoji { animation: fadeIn 0.3s ease-out; }
-  .glow-bg { animation: none; opacity: 0.4; }
-  .confetti { display: none; }
+  .card-travel { animation: fadeIn 0.3s ease-out both; }
+  .gacha-page, .card-3d, .draw-btn, .round-ctrl { transition: none; }
+  .result-card { animation: fadeIn 0.3s ease-out both; }
 }
 </style>
