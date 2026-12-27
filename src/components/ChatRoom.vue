@@ -485,6 +485,7 @@ onUnmounted(() => {
         class="input-box"
         placeholder="iMessage"
         maxlength="500"
+        enterkeyhint="send"
         @keyup.enter="send"
         @focus="activeTouch"
       />
@@ -525,7 +526,7 @@ onUnmounted(() => {
 .top-bar {
   position: relative;
   z-index: 2;
-  padding: 10px 14px;
+  padding: max(10px, env(safe-area-inset-top)) 14px 10px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -656,7 +657,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  /* 门禁 01：底部安全区不被 Home Bar 遮挡 */
+  padding: 8px 12px max(16px, env(safe-area-inset-bottom));
   flex-shrink: 0;
   position: relative;
   z-index: 2;
@@ -667,6 +669,7 @@ onUnmounted(() => {
 }
 
 .round-icon-btn {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -678,6 +681,8 @@ onUnmounted(() => {
   cursor: pointer;
   transition: background-color 0.15s;
 }
+/* 门禁 03：视觉 36px，伪元素向外扩张到 44×44 触控热区；与相邻项 8px 间距刚好相接不重叠 */
+.round-icon-btn::after { content: ""; position: absolute; inset: -4px; }
 .round-icon-btn:active { background: rgba(0, 0, 0, 0.06); }
 .icon-svg { width: 22px; height: 22px; display: block; }
 
@@ -685,8 +690,8 @@ onUnmounted(() => {
   flex: 1;
   height: 36px;
   padding: 0 14px;
-  font-size: 16px; /* iOS 下小于 16px 会触发聚焦自动缩放 */
-  border: 1px solid #d1d1d6;
+  font-size: 16px; /* 门禁 29：iOS 下小于 16px 会触发聚焦自动缩放 */
+  border: 0.5px solid rgba(60, 60, 67, 0.29); /* 门禁 10：0.5px 精细边框 */
   outline: none;
   min-width: 0;
   background: #ffffff;
@@ -696,6 +701,7 @@ onUnmounted(() => {
 .input-box::placeholder { color: #8e8e93; }
 
 .send-btn {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -710,5 +716,7 @@ onUnmounted(() => {
 }
 .send-btn.btn-active { background: #0a84ff; }
 .send-btn:active { transform: scale(0.9); }
+/* 门禁 03：发送按钮同样扩张到 44×44 热区 */
+.send-btn::after { content: ""; position: absolute; inset: -4px; }
 .send-svg { width: 20px; height: 20px; display: block; }
 </style>
