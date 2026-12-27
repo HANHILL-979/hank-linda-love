@@ -568,7 +568,7 @@ onUnmounted(() => {
   border-radius: 999px;
   font-size: 12px;
   cursor: pointer;
-  background: #0a84ff;
+  background: linear-gradient(160deg, #5cc4fa, #2f9fe9);
   color: #fff;
   border: none;
   flex-shrink: 0;
@@ -634,14 +634,14 @@ onUnmounted(() => {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 .right-bubble {
-  background: #0a84ff;
-  color: #ffffff;
+  /* 天蓝色气泡：清爽 sky blue，深色文字保证 5:1 以上对比可读；灰色气泡不变 */
+  background: linear-gradient(160deg, #5cc4fa 0%, #2f9fe9 100%);
+  color: #08324d;
   border-radius: 20px 20px 6px 20px;
-  box-shadow: 0 1px 2px rgba(10, 132, 255, 0.28);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 2px rgba(16, 120, 190, 0.28);
 }
 .left-bubble .bubble-time { color: rgba(28, 28, 30, 0.45); }
-.right-bubble .bubble-time { color: rgba(255, 255, 255, 0.78); }
+.right-bubble .bubble-time { color: rgba(8, 50, 77, 0.55); }
 
 .img-bubble {
   max-width: 200px;
@@ -738,7 +738,7 @@ onUnmounted(() => {
   cursor: pointer;
   transition: background-color 0.2s ease-out, transform 0.1s;
 }
-.send-btn.btn-active { background: #0a84ff; }
+.send-btn.btn-active { background: linear-gradient(160deg, #5cc4fa, #2f9fe9); }
 .send-btn:active { transform: scale(0.9); }
 /* 门禁 03：发送按钮同样扩张到 44×44 热区 */
 .send-btn::after { content: ""; position: absolute; inset: -4px; }

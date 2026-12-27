@@ -376,37 +376,32 @@ onUnmounted(() => {
   flex-direction: column;
 }
 
+/* 底部导航：macOS Dock / iPadOS 悬浮长轨，功能块沿轨道横向排列 */
 .app-tabbar {
   flex-shrink: 0;
-  background: #ffffff;
-}
-.theme-female .app-tabbar {
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  border-top: 0.5px solid rgba(255, 255, 255, 0.2);
-}
-.theme-male .app-tabbar {
-  background: rgba(255, 255, 255, 0.12);
+  margin: 0 16px max(12px, env(safe-area-inset-bottom));
+  height: 64px;
+  padding: 0 8px;
+  border-radius: 26px;
+  align-items: center;
+  overflow: hidden;
+  background: rgba(250, 250, 250, 0.9);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border-top: 0.5px solid rgba(255, 255, 255, 0.2);
+  border: 0.5px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
-.theme-female .app-tabbar :deep(.van-tabbar-item) {
-  color: rgba(255, 255, 255, 0.7);
-  background: transparent;
+.app-tabbar :deep(.van-tabbar-item) {
+  color: #8e8e93;
+  background: rgba(120, 120, 128, 0.08);
+  border-radius: 18px;
+  margin: 0 3px;
+  height: 48px;
+  transition: background 0.2s ease-out, color 0.2s ease-out;
 }
-.theme-female .app-tabbar :deep(.van-tabbar-item--active) {
-  color: #ffffff;
-  background: transparent;
-}
-.theme-male .app-tabbar :deep(.van-tabbar-item) {
-  color: rgba(255, 255, 255, 0.72);
-  background: transparent;
-}
-.theme-male .app-tabbar :deep(.van-tabbar-item--active) {
-  color: #ffffff;
-  background: transparent;
+.app-tabbar :deep(.van-tabbar-item--active) {
+  color: #2f9fe9;
+  background: rgba(47, 159, 233, 0.16);
 }
 .tab-icon {
   font-size: 20px;

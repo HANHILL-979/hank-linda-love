@@ -532,8 +532,13 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 悬浮发布按钮 -->
-    <div class="fab-btn" @click.stop="showPublishModal = true">+</div>
+    <!-- 悬浮发布按钮（iOS 撰写图标） -->
+    <div class="fab-btn" @click.stop="showPublishModal = true" aria-label="发布动态">
+      <svg class="fab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 20h4L19.5 8.5a2.5 2.5 0 0 0-3.5-3.5L4.5 16.5 4 20z"></path>
+        <path d="M14.5 6.5l3 3"></path>
+      </svg>
+    </div>
 
     <!-- 发布弹窗 -->
     <div v-if="showPublishModal" class="modal-mask" @click.stop>
@@ -659,15 +664,15 @@ onUnmounted(() => {
   object-fit: cover;
 }
 .publish-btn {
-  padding: 6px 14px;
+  padding: 7px 16px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  color: #6b4cd6;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  color: #fff;
+  background: linear-gradient(160deg, #5cc4fa 0%, #2f9fe9 100%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
   cursor: pointer;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 14px rgba(47, 159, 233, 0.32);
 }
 .publish-btn:active { transform: scale(0.96); }
 
@@ -804,21 +809,26 @@ onUnmounted(() => {
 .comment-user { flex-shrink: 0; font-weight: 700; margin-right: 2px; color: rgba(255, 255, 255, 0.92); }
 .comment-text { flex: 1; word-wrap: break-word; word-break: break-all; white-space: pre-wrap; color: rgba(255, 255, 255, 0.96); }
 
-/* 悬浮按钮 */
+/* 悬浮发布按钮（iOS 风格天蓝实心圆 + 撰写图标） */
 .fab-btn {
   position: absolute;
   bottom: 20px;
   right: 18px;
-  width: 60px;
-  height: 60px;
-  color: white;
-  font-size: 36px;
-  text-align: center;
-  line-height: 58px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(160deg, #5cc4fa 0%, #2f9fe9 100%);
+  box-shadow: 0 10px 24px rgba(47, 159, 233, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   z-index: 5;
   cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
 }
-.theme-female .fab-btn { background: linear-gradient(135deg, #ff8ab2 0%, #7b5cdd 100%); border-radius: 50%; box-shadow: 0 14px 28px rgba(123, 92, 221, 0.28); }
+.fab-btn:active { transform: scale(0.9); }
+.fab-svg { width: 26px; height: 26px; display: block; }
 
 /* 数据库未就绪提示 */
 .missing-tip {
