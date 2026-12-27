@@ -510,15 +510,15 @@ onUnmounted(() => {
   background-position: center;
   overflow: hidden;
 }
-/* 秘密基地整页玻璃蒙层：背景图之上统一覆盖 iOS 液态玻璃，不分上下层 */
+/* 秘密基地整页玻璃蒙层：深色 tint 玻璃，保证白字可读、背景图柔化 */
 .chat-room::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: rgba(255, 255, 255, 0.10);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  background: rgba(20, 16, 32, 0.30);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   pointer-events: none;
 }
@@ -630,7 +630,7 @@ onUnmounted(() => {
 }
 .bubble-text { display: block; white-space: pre-wrap; }
 .bubble-time { display: block; margin-top: 8px; font-size: 10px; opacity: 0.7; text-align: right; }
-.theme-female .left-bubble { background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); border: 1px solid rgba(255, 255, 255, 0.24); color: rgba(255, 255, 255, 0.96); border-radius: 20px 20px 20px 8px; }
+.theme-female .left-bubble { background: rgba(30, 24, 48, 0.30); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); border: 1px solid rgba(255, 255, 255, 0.2); color: rgba(255, 255, 255, 0.96); border-radius: 20px 20px 20px 8px; }
 .theme-female .right-bubble {
   background: linear-gradient(135deg, rgba(255, 138, 178, 0.55), rgba(123, 92, 221, 0.55));
   backdrop-filter: blur(18px) saturate(150%);

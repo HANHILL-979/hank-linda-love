@@ -580,16 +580,15 @@ onUnmounted(() => {
   overflow: hidden;
   background: url('/female-bg.jpg') center / cover no-repeat;
 }
-/* 整页毛玻璃层：覆盖背景之上，作为统一的 iOS 液态玻璃蒙层 */
+/* 整页毛玻璃层：深色 tint 玻璃（iOS dark material），保证白字对比度 */
 .page-glass {
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: rgba(255, 255, 255, 0.10);
-  backdrop-filter: blur(26px) saturate(160%);
-  -webkit-backdrop-filter: blur(26px) saturate(160%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: rgba(20, 16, 32, 0.34);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 .moment-page > *:not(.page-glass):not(.modal-mask):not(.fab-btn) {
   position: relative;
@@ -629,8 +628,8 @@ onUnmounted(() => {
 }
 .header-copy { color: #fff; max-width: 62%; }
 .eyebrow { display: block; font-size: 11px; letter-spacing: 2px; color: rgba(255, 255, 255, 0.72); margin-bottom: 8px; text-transform: uppercase; }
-.title { display: block; font-size: 32px; font-weight: 800; line-height: 1.05; margin-bottom: 8px; color: #fff; letter-spacing: -0.02em; }
-.subtitle { display: block; font-size: 13px; line-height: 1.6; color: rgba(255, 255, 255, 0.88); }
+.title { display: block; font-size: 32px; font-weight: 800; line-height: 1.05; margin-bottom: 8px; color: #fff; letter-spacing: -0.02em; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+.subtitle { display: block; font-size: 13px; line-height: 1.6; color: rgba(255, 255, 255, 0.9); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
 .header-user {
   display: flex;
   flex-direction: column;
@@ -676,7 +675,7 @@ onUnmounted(() => {
 .summary-label { display: block; margin-top: 3px; font-size: 11px; color: rgba(255, 255, 255, 0.7); }
 .summary-divider { width: 1px; align-self: stretch; background: rgba(255, 255, 255, 0.16); }
 
-/* 列表：卡片在整页玻璃层之上，用更通透的毛玻璃而非厚重白底 */
+/* 列表：卡片在整页玻璃层之上，用深色玻璃底拉开层次、保证白字清晰 */
 .moments-list { padding: 4px 20px 90px; flex: 1; min-height: 0; }
 .moment-card {
   display: flex;
@@ -684,11 +683,11 @@ onUnmounted(() => {
   padding: 16px;
   margin-bottom: 14px;
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(30, 24, 48, 0.32);
   backdrop-filter: blur(20px) saturate(150%);
   -webkit-backdrop-filter: blur(20px) saturate(150%);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 .item-avatar {
   width: 46px;
@@ -772,14 +771,14 @@ onUnmounted(() => {
 .delete-item { border-left: 1px solid rgba(255, 255, 255, 0.12); }
 
 .interaction-box {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(20, 16, 32, 0.28);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   padding: 10px 12px;
   border-radius: 16px;
   margin-bottom: 10px;
   font-size: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   flex: 1;
   min-width: 0;
 }
