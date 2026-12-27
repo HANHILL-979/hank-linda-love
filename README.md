@@ -13,8 +13,8 @@
 - **心动盲盒**：16 项奖池、狂暴摇晃动画、开奖弹窗 + 满屏撒花。
 - **默契挑战**：5 道题两阶段答题（我选 → 猜 TA 选）、匹配 +20 分、连击、最高分本地记录、本局记录。
 - **戳一戳**：戳对方全屏爱心霸屏动效 + 物理震动，双方累计次数统计，3 秒轮询接收对方的戳。
-- **双主题**：大椰树（女生・治愈系粉金 + ZCOOL XiaoWei 字体）/ 小椰宝（男生・日落玻璃 + 苹果液态玻璃质感），随身份自动切换。
-- **身份绑定**：URL 参数首次绑定设备身份（`?user=大椰树` / `?user=小椰宝`），LocalStorage 持久化，无需注册登录。
+- **双主题**：linda（女生・治愈系粉金 + ZCOOL XiaoWei 字体）/ hank（男生・日落玻璃 + 苹果液态玻璃质感），随身份自动切换。
+- **身份绑定**：URL 参数首次绑定设备身份（`?user=linda` / `?user=hank`），LocalStorage 持久化，无需注册登录。
 - **PWA**：iOS Safari「添加到主屏幕」即得全屏原生 App 级体验。
 
 ## 技术栈
@@ -37,8 +37,8 @@ npm run preview -- --port 4173 --strictPort   # 预览打包后的产物（上�
 
 首次访问时通过 URL 参数绑定身份进行双端测试：
 
-- http://localhost:5173/?user=大椰树 （→ `user_a`，🌴，女生・治愈系主题）
-- http://localhost:5173/?user=小椰宝 （→ `user_b`，🥥，男生・日落玻璃主题）
+- http://localhost:5173/?user=linda （→ `user_a`，🌴，女生・治愈系主题）
+- http://localhost:5173/?user=hank （→ `user_b`，🥥，男生・日落玻璃主题）
 
 旧版姓名（小郭 / 黄其宏）作为兼容别名依然可绑定。绑定后参数自动从 URL 移除；清除浏览器 localStorage 可重置身份。
 
@@ -160,7 +160,7 @@ Supabase 凭证位于 `src/supabase.js`（publishable key，可安全暴露在�
 
 技术栈映射：uniCloud JQL → Supabase PostgREST；uni.chooseImage → input[file] + canvas 压缩；
 uni.vibrate → navigator.vibrate；uni.previewImage → Vant showImagePreview；
-身份映射：user_a（大椰树・girl）/ user_b（小椰宝・boy），主题随身份自动联动（无需重启）。
+身份映射：user_a（linda・girl）/ user_b（hank・boy），主题随身份自动联动（无需重启）。
 
 ## 经验总结（踩坑与决策记录）
 

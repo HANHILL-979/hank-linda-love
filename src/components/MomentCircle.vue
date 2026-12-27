@@ -52,7 +52,7 @@ const myAvatar = computed(() => identityProfiles[identity.value].img)
 // 内置示例动态（仅保留生日合照一张）
 const staticList = [
   {
-    userName: '大椰树',
+    userName: 'linda',
     userAvatar: '/static/photo8.jpg',
     content: "what a glorious day,it's futuristic  glimpse,Happy Birthday!!!",
     image: '/static/photo-birthday.jpg',
@@ -78,7 +78,7 @@ function normalizeMoment(item = {}) {
       if (!Number.isNaN(parsed)) safeTs = parsed
     }
   }
-  const sender = item.sender || (item.userName === '小椰宝' ? 'user_b' : item.userName === '大椰树' ? 'user_a' : undefined)
+  const sender = item.sender || (item.userName === 'hank' ? 'user_b' : item.userName === 'linda' ? 'user_a' : undefined)
   return {
     ...item,
     _id: item._id || item.id,
@@ -452,7 +452,7 @@ onUnmounted(() => {
           <img class="male-avatar" :src="myAvatar" alt="" />
           <div class="male-profile-text">
             <span class="male-name">{{ myName }}</span>
-            <span class="male-role">{{ identity === 'user_a' ? '大椰树' : '小椰宝' }}</span>
+            <span class="male-role">{{ identity === 'user_a' ? 'linda' : 'hank' }}</span>
           </div>
           <div class="publish-btn male-publish" @click.stop="showPublishModal = true">发布</div>
         </div>

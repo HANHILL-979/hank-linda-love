@@ -268,7 +268,7 @@ onMounted(() => {
     <template v-if="theme !== 'male'">
       <div class="nav-header">
         <span class="app-name">Mood Diary</span>
-        <span class="sub-name">大椰树 & 小椰宝 的小世界 👩‍❤️‍👨</span>
+        <span class="sub-name">linda & hank 的小世界 👩‍❤️‍👨</span>
       </div>
     </template>
     <template v-else>

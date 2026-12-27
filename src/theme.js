@@ -2,13 +2,13 @@ import { ref, computed, watch } from 'vue'
 import { identity } from './identity'
 
 // 双主题系统：
-// female = 治愈系 · 云端呼吸（大椰树）/ male = 日落玻璃 · 苹果质感（小椰宝）
+// female = 治愈系 · 云端呼吸（linda）/ male = 日落玻璃 · 苹果质感（hank）
 const STORAGE_KEY = 'user_gender_v2'
 
 function resolveTheme() {
   const stored = localStorage.getItem(STORAGE_KEY)
   if (stored === 'male' || stored === 'female') return stored
-  // 默认跟随身份：大椰树(user_a) → 女性视角，小椰宝(user_b) → 男性视角
+  // 默认跟随身份：linda(user_a) → 女性视角，hank(user_b) → 男性视角
   return identity.value === 'user_a' ? 'female' : 'male'
 }
 

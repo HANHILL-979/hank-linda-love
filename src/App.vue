@@ -125,11 +125,11 @@ onUnmounted(() => {
 
       <div class="mode-switch">
         <div class="mode-card" :class="{ active: theme === 'female' }" @click="pickTheme('female')">
-          <span class="mode-title">大椰树 · 女生</span>
+          <span class="mode-title">linda · 女生</span>
           <span class="mode-desc">治愈系 · 云端呼吸</span>
         </div>
         <div class="mode-card" :class="{ active: theme === 'male' }" @click="pickTheme('male')">
-          <span class="mode-title">小椰宝 · 男生</span>
+          <span class="mode-title">hank · 男生</span>
           <span class="mode-desc">日落玻璃 · 苹果质感</span>
         </div>
       </div>

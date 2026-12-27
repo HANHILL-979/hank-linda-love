@@ -3,19 +3,19 @@ import { ref, computed } from 'vue'
 const STORAGE_KEY = 'my-space-identity'
 
 // 双人资料：展示名 + 头像 + 照片头像 + 性别主题（数据库标识仍为 user_a/user_b，不动历史数据）
-// 性别映射：大椰树=girl(女生/治愈主题)，小椰宝=boy(男生/玻璃日落主题)
+// 性别映射：linda=girl(女生/治愈主题)，hank=boy(男生/玻璃日落主题)
 const PROFILES = {
-  user_a: { name: '大椰树', avatar: '🌴', img: '/static/photo8.jpg', role: 'girl' },
-  user_b: { name: '小椰宝', avatar: '🥥', img: '/static/photo1.jpg', role: 'boy' },
+  user_a: { name: 'linda', avatar: '🌴', img: '/static/photo8.jpg', role: 'girl' },
+  user_b: { name: 'hank', avatar: '🥥', img: '/static/photo1.jpg', role: 'boy' },
 }
 const ID_TO_NAME = {
-  user_a: '大椰树',
-  user_b: '小椰宝',
+  user_a: 'linda',
+  user_b: 'hank',
 }
 // 旧版姓名作为别名兼容：历史绑定链接（?user=小郭 / ?user=黄其宏）依然有效
 const NAME_TO_ID = {
-  大椰树: 'user_a',
-  小椰宝: 'user_b',
+  linda: 'user_a',
+  hank: 'user_b',
   小郭: 'user_a',
   黄其宏: 'user_b',
 }
@@ -46,7 +46,7 @@ function resolveIdentity() {
 // 当前设备绑定的身份（可切换，见我的页 / 聊天页右上角胶囊）
 export const identity = ref(resolveIdentity())
 
-// 当前身份展示名（如 "大椰树"）
+// 当前身份展示名（如 "linda"）
 export const displayName = computed(() => ID_TO_NAME[identity.value])
 
 // 对方身份 id
@@ -55,7 +55,7 @@ export const otherIdentity = computed(() => (identity.value === 'user_a' ? 'user
 // 按数据库 sender 值取昵称（兼容历史数据）
 export function nameOf(sender) {
   if (PROFILES[sender]) return PROFILES[sender].name
-  if (sender === '小郭') return '大椰树'
-  if (sender === '黄其宏') return '小椰宝'
+  if (sender === '小郭') return 'linda'
+  if (sender === '黄其宏') return 'hank'
   return sender || ''
 }

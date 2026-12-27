@@ -15,14 +15,14 @@ const emit = defineEmits(['open-page', 'switch-role'])
 const showPokeEffect = ref(false)
 const pokeSenderName = ref('')
 let pokeTimer = null
-const pokeCountA = ref(0) // user_a（大椰树）累计戳的次数
-const pokeCountB = ref(0) // user_b（小椰宝）累计戳的次数
+const pokeCountA = ref(0) // user_a（linda）累计戳的次数
+const pokeCountB = ref(0) // user_b（hank）累计戳的次数
 const progress = ref(99)
 
 const themeClass = computed(() => (theme.value === 'male' ? 'theme-male' : 'theme-female'))
 const myName = computed(() => displayName.value)
 const myAvatar = computed(() => identityProfiles[identity.value].img)
-const partnerName = computed(() => (identity.value === 'user_a' ? '小椰宝' : '大椰树'))
+const partnerName = computed(() => (identity.value === 'user_a' ? 'hank' : 'linda'))
 const roleLabel = computed(() => (identity.value === 'user_a' ? '女主角' : '男主角'))
 const roleDesc = computed(() =>
   theme.value === 'male' ? '天才、聪明、太聪明' : '猪头、王树、陪伴'
