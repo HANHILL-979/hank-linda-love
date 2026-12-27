@@ -194,7 +194,7 @@ onUnmounted(() => {
     </div>
 
     <div class="menu-group">
-      <div class="menu-title">猪的专属</div>
+      <div class="menu-title">宝宝专属</div>
       <div class="menu-item">
         <span class="label">宝宝生日</span>
         <span class="value">2005-07-05</span>
@@ -374,16 +374,14 @@ onUnmounted(() => {
 .card-title { display: block; font-size: 15px; font-weight: 800; margin-bottom: 4px; color: #fff; }
 .card-desc { display: block; font-size: 11px; opacity: 0.72; color: rgba(255, 255, 255, 0.85); }
 
-/* 专属密码菜单：iOS 分组列表风格（inset grouped），单一玻璃底 */
+/* 宝宝专属菜单：iOS 分组列表风格（inset grouped），与上方宫格一致的克制半透明底、不叠毛玻璃 */
 .menu-group {
   padding: 6px 18px;
   border-radius: 20px;
   margin-bottom: 16px;
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
 }
 .menu-title {
   display: block;
@@ -391,7 +389,8 @@ onUnmounted(() => {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   padding: 14px 2px 8px;
 }
 .menu-item {
@@ -400,14 +399,14 @@ onUnmounted(() => {
   gap: 12px;
   align-items: center;
   padding: 14px 2px;
-  border-bottom: 0.5px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.2);
   min-height: 44px;
   transition: background 0.15s ease-out;
 }
 .menu-item:active { background: rgba(255, 255, 255, 0.08); }
 .menu-item:last-child { border-bottom: none; }
-.label { font-size: 15px; color: #fff; }
-.value { font-size: 14px; color: rgba(255, 255, 255, 0.72); text-align: right; }
+.label { font-size: 15px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+.value { font-size: 14px; color: rgba(255, 255, 255, 0.96); text-align: right; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
 
 .footer-text { text-align: center; font-size: 12px; opacity: 0.6; margin: 8px 0 16px; color: var(--female-text); }
 
