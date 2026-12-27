@@ -53,7 +53,7 @@ const myAvatar = computed(() => identityProfiles[identity.value].img)
 const staticList = [
   {
     userName: 'linda',
-    userAvatar: '/static/photo8.jpg',
+    userAvatar: '/static/photo1.jpg',
     content: 'hello,小瓷，很高兴见到你',
     image: '/static/hello-xiaoci.jpg',
     create_time: new Date('2025/11/25 10:00:00').getTime(),

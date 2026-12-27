@@ -183,9 +183,9 @@ onMounted(() => {
 
     <div class="score-panel">
       <div class="pair">
-        <img class="avatar" src="/static/photo8.jpg" alt="" />
-        <div class="link-line"></div>
         <img class="avatar" src="/static/photo1.jpg" alt="" />
+        <div class="link-line"></div>
+        <img class="avatar" src="/static/photo8.jpg" alt="" />
       </div>
       <div class="score-block">
         <span class="score-label">当前默契值</span>

@@ -5,8 +5,8 @@ const STORAGE_KEY = 'my-space-identity'
 // 双人资料：展示名 + 头像 + 照片头像 + 性别主题（数据库标识仍为 user_a/user_b，不动历史数据）
 // 性别映射：linda=girl(女生/治愈主题)，hank=boy(男生/玻璃日落主题)
 const PROFILES = {
-  user_a: { name: 'linda', avatar: '🌴', img: '/static/photo8.jpg', role: 'girl' },
-  user_b: { name: 'hank', avatar: '🥥', img: '/static/photo1.jpg', role: 'boy' },
+  user_a: { name: 'linda', avatar: '🌴', img: '/static/photo1.jpg', role: 'girl' },
+  user_b: { name: 'hank', avatar: '🥥', img: '/static/photo8.jpg', role: 'boy' },
 }
 const ID_TO_NAME = {
   user_a: 'linda',
