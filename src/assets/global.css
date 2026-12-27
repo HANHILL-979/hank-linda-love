@@ -1,0 +1,171 @@
+/* 基础重置与移动端适配 */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: #0f0f18;
+  color: #1f2937;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+#app {
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+}
+
+/* ============ 双主题系统（复刻 Linda1） ============ */
+/* 女性视角：治愈系 · 云端呼吸 · 苹果玻璃质感 */
+.theme-female {
+  font-family: "ZCOOL XiaoWei", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif;
+  color: #ffffff;
+  --female-bg: transparent;
+  --female-surface: rgba(255, 255, 255, 0.12);
+  --female-text: #ffffff;
+}
+
+/* 男性视角：日落玻璃 · 苹果液态玻璃质感（Liquid Glass / vibrancy） */
+.theme-male {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #ffffff;
+  /* ---- 玻璃设计令牌（背景为日落实景，卡片一律半透白玻璃） ---- */
+  --ios-bg: transparent;             /* 页面背景交给 app-shell 的日落图 */
+  --ios-surface: rgba(255, 255, 255, 0.10);   /* 主玻璃面：卡片 */
+  --ios-surface-2: rgba(255, 255, 255, 0.16); /* 次玻璃面：嵌套/气泡 */
+  --ios-surface-3: rgba(255, 255, 255, 0.24); /* 按压态 */
+  --ios-fill: rgba(255, 255, 255, 0.14);      /* 输入框填充 */
+  --ios-accent: #0a84ff;        /* iOS 蓝 */
+  --ios-green: #30d158;
+  --ios-red: #ff453a;
+  --ios-orange: #ff9f0a;
+  --ios-text: #ffffff;
+  --ios-text-2: rgba(255, 255, 255, 0.75);  /* 次文本 */
+  --ios-text-3: rgba(255, 255, 255, 0.5);   /* 三级文本 */
+  --ios-separator: rgba(255, 255, 255, 0.16); /* 分隔线 */
+  --ios-radius: 12px;
+  /* 玻璃材质：模糊 + 提饱和（组件内未声明 backdrop-filter 的容器统一继承这套规则） */
+  --ios-blur: blur(24px) saturate(160%);
+}
+
+/* iOS 液态玻璃：统一为各页玻璃容器注入 backdrop-filter（组件内只声明 background，不冲突） */
+/* 顶部 1px 受光描边 + inset 高光是苹果玻璃材质的关键细节（light catching the material） */
+.theme-male .moment-card,
+.theme-male .male-hero,
+.theme-male .male-stats .stat-card,
+.theme-male .console-hero,
+.theme-male .console-stats .stat-card,
+.theme-male .console-right,
+.theme-male .action-row,
+.theme-male .console-table,
+.theme-male .console-header,
+.theme-male .calendar-card,
+.theme-male .male-header,
+.theme-male .male-row,
+.theme-male .score-panel,
+.theme-male .round-card,
+.theme-male .result-card,
+.theme-male .final-card,
+.theme-male .history,
+.theme-male .magic-box,
+.theme-male .console-card,
+.theme-male .interaction-box,
+.theme-male .left-bubble,
+.theme-male .top-chip,
+.theme-male .pop-menu,
+.theme-male .mode-card,
+.theme-male .entry-item {
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* 无障碍：系统开启"减少透明度"时玻璃退化为实底深色（iOS 行为一致） */
+@media (prefers-reduced-transparency: reduce) {
+  .theme-male {
+    --ios-surface: #2c2c2e;
+    --ios-surface-2: #3a3a3c;
+    --ios-surface-3: #48484a;
+    --ios-fill: #2c2c2e;
+  }
+  .theme-male .moment-card,
+  .theme-male .male-hero,
+  .theme-male .male-stats .stat-card,
+  .theme-male .console-hero,
+  .theme-male .console-stats .stat-card,
+  .theme-male .console-right,
+  .theme-male .action-row,
+  .theme-male .console-table,
+  .theme-male .console-header,
+  .theme-male .calendar-card,
+  .theme-male .male-header,
+  .theme-male .male-row,
+  .theme-male .score-panel,
+  .theme-male .round-card,
+  .theme-male .result-card,
+  .theme-male .final-card,
+  .theme-male .history,
+  .theme-male .magic-box,
+  .theme-male .console-card,
+  .theme-male .interaction-box,
+  .theme-male .left-bubble,
+  .theme-male .top-chip,
+  .theme-male .pop-menu,
+  .theme-male .mode-card,
+  .theme-male .entry-item {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* 网格背景类保留挂载点但不再绘制（iOS 风格无装饰线，用层级色差分区） */
+.theme-male-grid {
+  position: relative;
+}
+.theme-male-grid::before {
+  content: none;
+}
+
+/* 主题渐变主按钮 */
+.theme-female .primary-btn {
+  background: linear-gradient(135deg, #ffb7c5, #ffd93d);
+  color: #5a3947;
+}
+.theme-male .primary-btn {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+
+/* 通用滚动区域 */
+.scroll-area {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 彻底隐藏 Netlify 注入的右下角悬浮水印、挂件与徽章 */
+iframe[data-netlify-drawer],
+[id^="netlify"],
+[class*="netlify"],
+netlify-drawer {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
