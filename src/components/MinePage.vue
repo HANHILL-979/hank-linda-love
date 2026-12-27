@@ -25,7 +25,7 @@ const myAvatar = computed(() => identityProfiles[identity.value].img)
 const partnerName = computed(() => (identity.value === 'user_a' ? 'hank' : 'linda'))
 const roleLabel = computed(() => (identity.value === 'user_a' ? '女主角' : '男主角'))
 const roleDesc = computed(() =>
-  theme.value === 'male' ? '天才、聪明、太聪明' : '猪头、王树、陪伴'
+  theme.value === 'male' ? '天才、聪明、太聪明' : '爱你漂亮的宝宝'
 )
 // 我的/TA 的戳一戳次数展示
 const myPokes = computed(() => (identity.value === 'user_a' ? pokeCountA.value : pokeCountB.value))
@@ -199,15 +199,15 @@ onUnmounted(() => {
       <div class="menu-group">
         <div class="menu-title">猪的专属</div>
         <div class="menu-item">
-          <span class="label">猪之蛋日</span>
-          <span class="value">2006-09-28</span>
+          <span class="label">宝宝生日</span>
+          <span class="value">2005-07-05</span>
         </div>
         <div class="menu-item">
           <span class="label">enchanted</span>
           <span class="value">{{ partnerName }}</span>
         </div>
         <div class="menu-item">
-          <span class="label">猪的状态</span>
+          <span class="label">小瓷宝宝</span>
           <span class="value">{{ theme === 'male' ? '数据同步中' : '温柔进行中' }}</span>
         </div>
         <div class="menu-item">
