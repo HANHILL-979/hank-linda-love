@@ -149,8 +149,8 @@ onUnmounted(() => {
           <span class="profile-role">{{ roleLabel }}</span>
           <span class="profile-desc">{{ roleDesc }}</span>
           <div class="badge-row">
-            <span class="badge-pill">树度 {{ progress }}%</span>
-            <span class="badge-pill soft">温柔进行中</span>
+            <span class="badge-pill">甜度 {{ progress }}%</span>
+            <span class="badge-pill soft">最美宝宝</span>
           </div>
         </div>
       </div>
