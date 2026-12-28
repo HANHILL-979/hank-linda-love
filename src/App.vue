@@ -25,6 +25,7 @@ const showHome = ref(false) // 不再默认显示入口首页，启动直接进�
 const activePage = ref(null) // 子页：diary / record / gacha / quiz / nebula
 const showSwitch = ref(false)
 const chatUnread = ref(0)
+let gachaTrigger = null
 
 const themeClass = computed(() => (theme.value === 'male' ? 'theme-male' : 'theme-female'))
 
@@ -70,11 +71,15 @@ function pickTheme(gender) {
 }
 
 // ---- 子页路由 ----
-function openPage(name) {
+function openPage(name, trigger) {
+  if (name === 'gacha') gachaTrigger = trigger
   activePage.value = name
 }
 function closePage() {
+  const trigger = gachaTrigger
+  gachaTrigger = null
   activePage.value = null
+  if (trigger) nextTick(() => trigger.focus({ preventScroll: true }))
 }
 
 // ---- 全局未读轮询（复刻 Linda1 App.vue 的 30 秒红点检查） ----
@@ -148,13 +153,13 @@ onUnmounted(() => {
 
     <!-- 三大主页面（复刻 Linda1 tabBar：朋友圈 / 秘密基地 / 我的） -->
     <template v-if="!showHome">
-      <div class="app-content">
+      <div class="app-content" :inert="activePage === 'gacha'">
         <MomentCircle v-show="activeTab === 0" :active="activeTab === 0" />
         <ChatRoom v-show="activeTab === 1" :active="activeTab === 1" @switch-role="openSwitch" @chat-read="onChatRead" @leave="leaveChat" />
         <MinePage v-show="activeTab === 2" :active="activeTab === 2" @open-page="openPage" @switch-role="openSwitch" />
       </div>
 
-      <van-tabbar v-model="activeTab" class="app-tabbar" :class="{ 'dock-hidden': activeTab === 1 }" :fixed="false" safe-area-inset-bottom>
+      <van-tabbar v-model="activeTab" class="app-tabbar" :class="{ 'dock-hidden': activeTab === 1 }" :inert="activePage === 'gacha' || activeTab === 1" :fixed="false" safe-area-inset-bottom>
         <van-tabbar-item>
           <template #icon>
             <svg class="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -497,5 +502,20 @@ onUnmounted(() => {
 .page-up-leave-to {
   transform: translateY(100%);
   opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-tabbar,
+  .page-up-enter-active,
+  .page-up-leave-active {
+    transition: opacity 140ms ease-out;
+  }
+  .app-tabbar.dock-hidden,
+  .page-up-enter-from,
+  .page-up-leave-to {
+    transform: none;
+  }
+  .app-tabbar :deep(.van-tabbar-item--active) .tab-icon-svg { transform: none; }
+  .cake-container, .birthday-photo { animation: cakeFadeIn 140ms ease-out; }
 }
 </style>

@@ -29,8 +29,8 @@ const roleDesc = computed(() => '爱你漂亮的宝宝')
 const myPokes = computed(() => (identity.value === 'user_a' ? pokeCountA.value : pokeCountB.value))
 const partnerPokes = computed(() => (identity.value === 'user_a' ? pokeCountB.value : pokeCountA.value))
 
-function goPage(name) {
-  emit('open-page', name)
+function goPage(name, trigger) {
+  emit('open-page', name, trigger)
 }
 
 // ---- 戳一戳 ----
@@ -171,11 +171,11 @@ onUnmounted(() => {
         <span class="card-title">清单</span>
         <span class="card-desc">100件小事</span>
       </div>
-      <div class="action-card gacha-card" @click="goPage('gacha')">
-        <div class="card-icon">🎀</div>
+      <button type="button" class="action-card gacha-card" @click="goPage('gacha', $event.currentTarget)">
+        <span class="card-icon" aria-hidden="true">🎀</span>
         <span class="card-title">心动盲盒</span>
         <span class="card-desc">今天干点啥</span>
-      </div>
+      </button>
       <div class="action-card quiz-card" @click="goPage('quiz')">
         <div class="card-icon">💞</div>
         <span class="card-title">默契挑战</span>
@@ -370,6 +370,8 @@ onUnmounted(() => {
 .diary-card .card-icon { background: linear-gradient(135deg, #ff8ab2, #ff6b9d); }
 .record-card .card-icon { background: linear-gradient(135deg, #ffd93d, #ffb347); }
 .gacha-card .card-icon { background: linear-gradient(135deg, #ff9a9e, #f5576c); }
+.gacha-card { font: inherit; text-align: left; }
+.gacha-card:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .quiz-card .card-icon { background: linear-gradient(135deg, #5ad1e5, #4aa8ff); }
 .nebula-card .card-icon { background: linear-gradient(135deg, #a18cd1, #7b5cdd); }
 .poke-card .card-icon { background: linear-gradient(135deg, #ff8ab2, #ffd93d); }

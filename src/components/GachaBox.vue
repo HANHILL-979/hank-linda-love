@@ -1,14 +1,5 @@
 <script setup>
-/*
- * 心动盲盒 · Stride One 风格重构
- * 参考：Stride One「3D bar turns, travels down the page and lands in the shop」
- *      + MotionSites Smoothie Slider（切换时整屏换色、大字、产品居中）
- *      + Vasari Shelf Hero（3D 转动展示封面）
- * 形式：暖沙色整屏、超大轮廓序号、顶部胶囊导航、竖排圆形控制、
- *      中央 3D 图片卡片旋转下落落进 shop 槽、左右滑像开盲盒一样切换。
- * 每个盲盒对应一张真实图片（联网取自 Unsplash，落在 public/static/gacha/）。
- */
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, shallowRef, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import { vibrate } from '../utils/image'
 
 const emit = defineEmits(['close'])
@@ -43,118 +34,161 @@ const prizePool = [
 const cat = ref('all')
 const currentIndex = ref(0)
 const soundOn = ref(false)
-const showResult = ref(false)
-const result = ref({})
-const resultNo = ref('01')
-const isTraveling = ref(false)
-const travelKey = ref(0)
+const result = shallowRef(null)
+const resultNo = computed(() => String(prizePool.indexOf(result.value) + 1).padStart(2, '0'))
+const isDrawing = ref(false)
+const direction = ref(1)
 const dragOffset = ref(0)
-let dragging = false
-let dragStartX = 0
-let travelTimer = null
+const isDragging = ref(false)
+const page = ref(null)
+const cardTravel = ref(null)
+const shopSlot = ref(null)
+const resultDialog = ref(null)
+let gesture = null
+let cardFlight = null
 
 const visiblePool = computed(() => (cat.value === 'all' ? prizePool : prizePool.filter((p) => p.cat === cat.value)))
 const current = computed(() => visiblePool.value[currentIndex.value] || prizePool[0])
 const numberLabel = computed(() => String(currentIndex.value + 1).padStart(2, '0'))
-const stageStyle = computed(() => ({ '--stage-bg': current.value.bg, '--accent': current.value.accent }))
-const cardTransform = computed(() => ({
-  transform: `translateX(${dragOffset.value}px) rotateY(${-14 + dragOffset.value / 6}deg) rotateX(6deg) rotateZ(-6deg)`,
+const stageStyle = computed(() => ({
+  '--stage-bg': current.value.bg,
+  '--accent': current.value.accent,
+  '--preview-direction': direction.value,
 }))
+const cardTransform = computed(() => ({
+  '--drag-x': dragOffset.value + 'px',
+  '--drag-tilt': dragOffset.value / 6 + 'deg',
+}))
+
+watch([visiblePool, currentIndex], ([pool, index]) => {
+  for (const step of [-1, 1]) {
+    new Image().src = pool[(index + step + pool.length) % pool.length].img
+  }
+}, { immediate: true })
 
 function haptic(ms) {
   if (soundOn.value) vibrate(ms)
 }
 
-// 切换：卡片旋转 + 沿页面下落，落进底部 shop 槽
-function playTravel() {
-  isTraveling.value = true
-  travelKey.value++
-  if (travelTimer) clearTimeout(travelTimer)
-  travelTimer = setTimeout(() => { isTraveling.value = false }, 660)
-}
-
 function go(dir) {
   const pool = visiblePool.value
-  if (isTraveling.value || pool.length < 2) return
+  if (isDrawing.value || pool.length < 2) return
+  direction.value = dir
   currentIndex.value = (currentIndex.value + dir + pool.length) % pool.length
   haptic(12)
-  playTravel()
 }
 
 function setCat(key) {
-  if (cat.value === key) return
+  if (isDrawing.value || cat.value === key) return
+  const previous = categories.findIndex((item) => item.key === cat.value)
+  const next = categories.findIndex((item) => item.key === key)
+  direction.value = Math.sign(next - previous)
   cat.value = key
   currentIndex.value = 0
   haptic(12)
-  playTravel()
 }
 
-// 🎲 随机开盲盒：先让卡片转一圈落下，再翻出结果
-function openBox() {
-  if (isTraveling.value) return
-  haptic(400)
-  playTravel()
-  if (travelTimer) clearTimeout(travelTimer)
-  travelTimer = setTimeout(() => {
-    const pool = visiblePool.value
-    const picked = pool[Math.floor(Math.random() * pool.length)]
-    result.value = picked
-    resultNo.value = String(prizePool.indexOf(picked) + 1).padStart(2, '0')
-    showResult.value = true
-    isTraveling.value = false
-    haptic(18)
-  }, 620)
+async function openBox() {
+  if (isDrawing.value || isDragging.value || resultDialog.value?.open) return
+
+  const pool = visiblePool.value
+  result.value = pool[Math.floor(Math.random() * pool.length)]
+  isDrawing.value = true
+  haptic(12)
+
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && cardTravel.value.animate) {
+    const card = cardTravel.value.getBoundingClientRect()
+    const slot = shopSlot.value.getBoundingClientRect()
+    const landingScale = 0.32
+    const landingY = slot.top + slot.height / 2 - (card.top + card.height * (1 + landingScale) / 2)
+    const duration = 520
+    cardFlight = cardTravel.value.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: 'translateY(-12px) rotateY(-16deg) scale(1.04)', opacity: 1, offset: 0.2 },
+      { transform: 'translateY(' + landingY * 0.72 + 'px) rotateY(56deg) scale(0.62)', opacity: 0.92, offset: 0.72 },
+      { transform: 'translateY(' + landingY + 'px) rotateY(82deg) scale(' + landingScale + ')', opacity: 0 },
+    ], { duration, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', fill: 'forwards' })
+    shopSlot.value.animate([
+      { transform: 'none', offset: 0 },
+      { transform: 'none', offset: 0.76 },
+      { transform: 'scale(1.08)', offset: 0.9 },
+      { transform: 'none' },
+    ], { duration })
+    try {
+      await cardFlight.finished
+    } catch {
+      return
+    }
+  }
+
+  await nextTick()
+  resultDialog.value?.showModal()
+  cardFlight?.cancel()
+  cardFlight = null
+  isDrawing.value = false
+  haptic(18)
 }
 
 function closeResult() {
-  showResult.value = false
+  resultDialog.value?.close()
 }
 
-// ---- 左右滑 / 拖拽（触屏与鼠标共用 pointer 事件） ----
-function onPointerDown(e) {
-  if (isTraveling.value || showResult.value) return
-  dragging = true
-  dragStartX = e.clientX
-  try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch (err) { /* 忽略 */ }
-}
-function onPointerMove(e) {
-  if (!dragging) return
-  dragOffset.value = Math.max(-130, Math.min(130, e.clientX - dragStartX))
-}
-function onPointerUp() {
-  if (!dragging) return
-  const d = dragOffset.value
-  dragging = false
-  dragOffset.value = 0
-  if (Math.abs(d) > 55) go(d < 0 ? 1 : -1)
+function onPointerDown(event) {
+  if (isDrawing.value || !event.isPrimary || event.button !== 0) return
+  if (event.target.closest('.side-controls')) return
+  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp }
 }
 
-function onKeydown(e) {
-  if (showResult.value) {
-    if (e.key === 'Escape') closeResult()
-    return
+function onPointerMove(event) {
+  if (gesture?.id !== event.pointerId) return
+  const distance = event.clientX - gesture.x
+  if (!isDragging.value) {
+    if (Math.abs(distance) < 8 || Math.abs(distance) < Math.abs(event.clientY - gesture.y)) return
+    isDragging.value = true
+    event.currentTarget.setPointerCapture(event.pointerId)
   }
-  if (e.key === 'ArrowLeft') go(-1)
-  else if (e.key === 'ArrowRight') go(1)
-  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBox() }
-  else if (e.key === 'Escape') emit('close')
+  dragOffset.value = Math.sign(distance) * 100 * (1 - Math.exp(-Math.abs(distance) / 100))
 }
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown)
-  if (travelTimer) clearTimeout(travelTimer)
-})
+
+function finishPointer(event) {
+  if (gesture?.id !== event.pointerId) return
+  // Touch first captures on the card. Transferring capture to the stage also emits a lost-capture event.
+  if (event.type === 'lostpointercapture' && event.target !== event.currentTarget) return
+  const distance = event.clientX - gesture.x
+  const speed = Math.abs(distance) / Math.max(1, event.timeStamp - gesture.time)
+  const shouldSwitch = event.type === 'pointerup' && isDragging.value &&
+    (Math.abs(distance) >= 48 || (Math.abs(distance) >= 24 && speed >= 0.35))
+  gesture = null
+  isDragging.value = false
+  dragOffset.value = 0
+  if (shouldSwitch) go(distance < 0 ? 1 : -1)
+}
+
+function onKeydown(event) {
+  if (event.defaultPrevented || resultDialog.value?.open || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault()
+    go(event.key === 'ArrowLeft' ? -1 : 1)
+  } else if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest?.('button')) {
+    event.preventDefault()
+    if (!event.repeat) openBox()
+  } else if (event.key === 'Escape') {
+    emit('close')
+  }
+}
+
+onMounted(() => page.value.focus({ preventScroll: true }))
+onBeforeUnmount(() => cardFlight?.cancel())
 </script>
 
 <template>
-  <div class="gacha-page" :style="stageStyle">
+  <div ref="page" class="gacha-page" :style="stageStyle" tabindex="-1" @keydown="onKeydown">
     <div class="grain" aria-hidden="true"></div>
 
     <div class="frame">
-      <!-- 顶部：品牌 / 胶囊导航 / 音效与抽取 -->
       <header class="top-row">
-        <div class="brand" @click="emit('close')" role="button" aria-label="返回">
-          <span class="brand-dot">H</span>
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true">H</span>
           <span class="brand-name">HloveL</span>
         </div>
         <nav class="pills" aria-label="盲盒分类">
@@ -163,11 +197,13 @@ onUnmounted(() => {
             :key="c.key"
             class="pill"
             :class="{ on: cat === c.key }"
+            :aria-pressed="cat === c.key"
+            :aria-disabled="isDrawing"
             @click="setCat(c.key)"
           >{{ c.label }}</button>
         </nav>
         <div class="top-actions">
-          <button class="sound-btn" :class="{ on: soundOn }" @click="soundOn = !soundOn" :aria-label="soundOn ? '关闭震动' : '开启震动'">
+          <button class="sound-btn" :class="{ on: soundOn }" @click="soundOn = !soundOn" aria-label="震动反馈" :aria-pressed="soundOn">
             {{ soundOn ? 'ON' : 'OFF' }}
           </button>
           <button class="close-btn" @click="emit('close')" aria-label="退出心动盲盒">
@@ -176,414 +212,374 @@ onUnmounted(() => {
         </div>
       </header>
 
-      <!-- 大标题 + 超大轮廓序号 -->
       <div class="hero-copy">
-        <h1>REAL LOVE,<br />FIRST</h1>
-        <p>一天一个小心愿 · 左右滑动挑选</p>
+        <h1>心动盲盒</h1>
+        <p>左右滑动翻看，开启今日惊喜</p>
       </div>
-      <div class="ghost-num" aria-hidden="true">{{ numberLabel }}</div>
 
-      <!-- 中央 3D 卡片舞台 -->
       <div
         class="card-stage"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
-        @pointerup="onPointerUp"
-        @pointercancel="onPointerUp"
+        @pointerup="finishPointer"
+        @pointercancel="finishPointer"
+        @pointerleave="finishPointer"
+        @lostpointercapture="finishPointer"
       >
-        <div :key="travelKey" class="card-travel" :class="{ landing: isTraveling }">
-          <div class="card-3d" :style="cardTransform" @click="openBox" role="button" aria-label="开启今日惊喜">
-            <img :src="current.img" :alt="current.title" draggable="false" />
-            <div class="card-shine"></div>
-            <span class="card-tag">{{ current.en }}</span>
-            <span class="card-index">{{ numberLabel }}</span>
-          </div>
-          <div class="card-shadow"></div>
+        <div class="ghost-num" aria-hidden="true">
+          <Transition name="preview">
+            <span :key="numberLabel">{{ numberLabel }}</span>
+          </Transition>
+        </div>
+        <div ref="cardTravel" class="card-travel">
+          <button class="card-3d" :class="{ dragging: isDragging }" :style="cardTransform" :aria-disabled="isDrawing" @click="openBox" aria-label="开启盲盒卡片">
+            <Transition name="preview">
+              <span :key="current.img" class="card-preview" aria-hidden="true">
+                <img :src="current.img" alt="" draggable="false" />
+                <span class="card-shine"></span>
+                <span class="card-tag">{{ current.en }}</span>
+                <span class="card-index">{{ numberLabel }}</span>
+              </span>
+            </Transition>
+          </button>
+        </div>
+        <div class="side-controls">
+          <button class="round-ctrl" :aria-disabled="isDrawing" @click="go(-1)" aria-label="上一个盲盒">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7" /></svg>
+          </button>
+          <button class="round-ctrl" :aria-disabled="isDrawing" @click="go(1)" aria-label="下一个盲盒">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+          </button>
         </div>
       </div>
 
-      <!-- 落点：卡片落进的小铺子 -->
-      <div class="shop-slot" :class="{ receiving: isTraveling }">
-        <span class="shop-line"></span>
-        <span class="shop-label">THE LITTLE SHOP</span>
-        <span class="shop-line"></span>
-      </div>
+      <div ref="shopSlot" class="shop-slot" aria-hidden="true"></div>
 
-      <!-- 当前盲盒信息 -->
-      <div class="meta">
+      <div class="meta" aria-live="polite" aria-atomic="true">
         <span class="meta-type">{{ current.type }}</span>
         <span class="meta-title">{{ current.title }}</span>
       </div>
 
-      <!-- 右侧竖排控制 -->
-      <div class="side-controls">
-        <button class="round-ctrl" @click="go(-1)" aria-label="上一个盲盒">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7" /></svg>
-        </button>
-        <button class="round-ctrl center" @click="openBox" aria-label="开启盲盒">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><circle cx="12" cy="12" r="4" /></svg>
-        </button>
-        <button class="round-ctrl" @click="go(1)" aria-label="下一个盲盒">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></svg>
-        </button>
-        <span class="side-hint">LOVE, EAT, STAY<br />NOTHING TO RUSH</span>
-      </div>
-
-      <!-- 底部主按钮 -->
-      <button class="draw-btn" @click="openBox">
-        <span>开启今日惊喜</span>
+      <button class="draw-btn" :aria-disabled="isDrawing" @click="openBox">
+        <span>{{ isDrawing ? '正在开启…' : '开启今日惊喜' }}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </button>
     </div>
 
-    <!-- 开奖：同风格大图结果层 -->
-    <div v-if="showResult" class="result-overlay" :style="{ '--accent': result.accent }" @click="closeResult">
-      <div class="result-card" @click.stop>
+    <dialog ref="resultDialog" class="result-dialog" aria-labelledby="gacha-result-title" @click.self="closeResult">
+      <div v-if="result" :style="{ '--result-accent': result.accent }">
         <div class="result-img-wrap">
-          <img :src="result.img" :alt="result.title" />
+          <img :src="result.img" alt="" />
           <span class="result-num">{{ resultNo }}</span>
         </div>
         <div class="result-body">
           <span class="result-type">{{ result.type }}</span>
-          <h2>{{ result.title }}</h2>
+          <h2 id="gacha-result-title">{{ result.title }}</h2>
           <p>{{ result.desc }}</p>
-          <button class="accept-btn" @click="closeResult">美滋滋地收下 🥰</button>
+          <button class="accept-btn" autofocus @click="closeResult">美滋滋地收下 🥰</button>
         </div>
       </div>
-    </div>
+    </dialog>
   </div>
 </template>
 
 <style scoped>
 .gacha-page {
+  --ink: #2d1b13;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: var(--stage-bg);
-  color: #fdf6e8;
-  overflow: hidden;
-  transition: background-color 0.6s ease;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
-  -webkit-font-smoothing: antialiased;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background-color: var(--stage-bg);
+  background-color: color-mix(in srgb, var(--accent) 18%, color-mix(in srgb, var(--stage-bg) 56%, #fff2d9));
+  background-image: radial-gradient(ellipse at 50% 42%, #fff7e5a6, transparent 64%);
+  color: var(--ink);
+  transition: background-color 300ms ease;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
-/* 纸张颗粒：不用模糊，保持背景清晰 */
+.gacha-page:focus { outline: none; }
+.gacha-page button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.gacha-page button[aria-disabled="true"] { cursor: wait; }
+
 .grain {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.22;
+  opacity: 0.2;
   background-image:
-    radial-gradient(rgba(255, 255, 255, 0.5) 0.6px, transparent 0.7px),
-    radial-gradient(rgba(60, 30, 0, 0.24) 0.6px, transparent 0.7px);
+    radial-gradient(#ffffff80 0.6px, transparent 0.7px),
+    radial-gradient(#3c1e003d 0.6px, transparent 0.7px);
   background-size: 9px 9px, 13px 13px;
   background-position: 0 0, 5px 7px;
 }
 .frame {
   position: relative;
-  max-width: 480px;
-  height: 100%;
+  width: min(100%, 640px);
+  min-height: 100%;
   margin: 0 auto;
-  padding: max(14px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
-  box-sizing: border-box;
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
 }
 
-/* ---- 顶部 ---- */
-.top-row { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.brand { display: flex; align-items: center; gap: 7px; cursor: pointer; flex-shrink: 0; }
+.top-row { display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 8px; }
 .brand-dot {
-  width: 28px; height: 28px; border-radius: 50%;
-  background: #1c1c1e; color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 13px; font-weight: 800; letter-spacing: -0.02em;
-}
-.brand-name { font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: #2b1c0e; }
-.pills {
-  display: flex; align-items: center; gap: 2px;
-  margin: 0 auto;
-  padding: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.pills::-webkit-scrollbar { display: none; }
-.pill {
-  flex-shrink: 0;
-  padding: 6px 9px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(43, 28, 14, 0.72);
-  font-size: 11px;
-  font-weight: 600;
-  font-family: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.2s, color 0.2s;
-}
-.pill.on { background: #1c1c1e; color: #fff; }
-.top-actions { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
-.close-btn {
-  position: relative;
-  width: 30px; height: 30px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
-  border: none;
-  background: #1c1c1e;
-  color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  transition: transform 0.16s;
-}
-.close-btn::after { content: ""; position: absolute; inset: -7px; } /* 44pt 热区 */
-.close-btn:active { transform: scale(0.88); }
-.close-btn svg { width: 15px; height: 15px; }
-.sound-btn {
-  min-width: 44px; height: 30px;
-  padding: 0 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(43, 28, 14, 0.45);
-  background: transparent;
-  color: #2b1c0e;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
-  font-family: inherit;
-  cursor: pointer;
-}
-.sound-btn.on { background: #1c1c1e; color: #fff; border-color: #1c1c1e; }
-
-/* ---- 大标题 / 轮廓序号 ---- */
-.hero-copy { position: relative; z-index: 2; margin-top: 34px; flex-shrink: 0; }
-.hero-copy h1 {
-  margin: 0;
-  font-size: clamp(30px, 9vw, 44px);
-  line-height: 0.98;
+  background: var(--ink);
+  color: #fff7e8;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: -0.03em;
-  color: #fdf6e8;
-  text-shadow: 0 1px 12px rgba(80, 45, 0, 0.18);
 }
-.hero-copy p {
-  margin: 12px 0 0;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  color: rgba(43, 28, 14, 0.72);
-  font-weight: 600;
-}
-.ghost-num {
-  position: absolute;
-  top: 19%;
-  left: 50%;
-  transform: translateX(-42%);
-  z-index: 0;
-  font-size: clamp(215px, 66vw, 300px);
-  line-height: 1;
-  font-weight: 800;
-  letter-spacing: -0.06em;
-  color: transparent;
-  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.86);
-  pointer-events: none;
-  user-select: none;
-  white-space: nowrap;
-}
-
-/* ---- 3D 卡片舞台 ---- */
-.card-stage {
-  position: relative;
-  z-index: 3;
-  flex: 1;
-  min-height: 260px;
+.brand-name { font-size: 13px; font-weight: 800; letter-spacing: 0.02em; }
+.pills {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 2px;
+  margin: 0 auto;
+  padding: 3px;
+  border: 1px solid #ffffffa8;
+  border-radius: 999px;
+  background: #fff6e84d;
+}
+.pill, .sound-btn, .close-btn, .round-ctrl, .draw-btn, .accept-btn {
+  font-family: inherit;
+  cursor: pointer;
+}
+.pill {
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.pill.on, .sound-btn.on { background: var(--ink); color: #fff7e8; }
+.top-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.close-btn, .sound-btn, .round-ctrl {
+  min-width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #2d1b135c;
+  border-radius: 999px;
+  background: #fff6e833;
+  color: var(--ink);
+  transition: transform 150ms var(--ease-out);
+}
+.close-btn { background: var(--ink); color: #fff7e8; }
+.close-btn svg, .round-ctrl svg { width: 18px; height: 18px; }
+.sound-btn { padding: 0 10px; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; }
+
+.hero-copy { margin-top: clamp(18px, 4vh, 42px); }
+.hero-copy h1 { font-size: clamp(36px, 7vw, 58px); font-weight: 800; line-height: 1.06; letter-spacing: -0.05em; }
+.hero-copy p { margin-top: 10px; font-size: 13px; font-weight: 600; }
+
+.card-stage {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  flex: 1 0 auto;
+  padding: 26px 0 22px;
   perspective: 1100px;
   touch-action: pan-y;
-  cursor: grab;
 }
-.card-stage:active { cursor: grabbing; }
+.ghost-num {
+  --preview-offset: 28px;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  color: transparent;
+  -webkit-text-stroke: 1.5px #fff9e9cc;
+  font-size: clamp(212px, min(66vw, 38vh), 340px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.08em;
+}
+.ghost-num span { grid-area: 1 / 1; padding-right: 0.08em; translate: 0 -17%; }
 .card-travel {
   position: relative;
   transform-style: preserve-3d;
-  animation: barTravel 0.66s cubic-bezier(0.22, 0.9, 0.24, 1) both;
-}
-@keyframes barTravel {
-  0%   { transform: translateY(-170px) rotateZ(-28deg) rotateY(80deg) scale(0.86); opacity: 0; }
-  55%  { transform: translateY(16px) rotateZ(6deg) rotateY(-6deg) scale(1.03); opacity: 1; }
-  78%  { transform: translateY(-8px) rotateZ(-3deg) rotateY(-2deg) scale(0.99); }
-  100% { transform: translateY(0) rotateZ(0) rotateY(0) scale(1); opacity: 1; }
 }
 .card-3d {
+  --preview-offset: 58px;
   position: relative;
-  width: clamp(168px, 46vw, 210px);
+  display: block;
+  width: clamp(144px, min(48vw, 29vh), 248px);
   aspect-ratio: 3 / 4;
-  border-radius: 16px;
   overflow: hidden;
-  transform-style: preserve-3d;
-  box-shadow: 0 26px 44px rgba(60, 32, 0, 0.34), 0 2px 6px rgba(0, 0, 0, 0.18);
-  border: 3px solid rgba(255, 255, 255, 0.9);
-  cursor: pointer;
-  will-change: transform;
-  transition: transform 0.18s ease-out;
+  border-radius: 17px;
+  border: 3px solid #fff8ec;
+  background: #f3dcc1;
+  box-shadow: 0 28px 48px #49270a46, 0 3px 8px #49270a32;
+  cursor: grab;
+  transform: translateX(var(--drag-x)) rotateY(calc(-12deg + var(--drag-tilt))) rotateX(5deg) rotateZ(-5deg);
+  transition: transform 220ms var(--ease-out);
 }
-.card-3d img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.card-3d.dragging { cursor: grabbing; transition: none; }
+.card-preview { position: absolute; inset: 0; pointer-events: none; }
+.card-preview img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .card-shine {
-  position: absolute; inset: 0;
-  background: linear-gradient(115deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 38%, rgba(0, 0, 0, 0.16) 100%);
-  pointer-events: none;
-}
-.card-tag {
-  position: absolute; left: 10px; bottom: 10px;
-  padding: 5px 9px;
-  border-radius: 999px;
-  background: rgba(28, 28, 30, 0.72);
-  color: #fff;
-  font-size: 9px; font-weight: 800; letter-spacing: 0.1em;
-}
-.card-index {
-  position: absolute; right: 10px; top: 8px;
-  font-size: 12px; font-weight: 800; color: #fff;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
-}
-.card-shadow {
   position: absolute;
-  left: 50%; bottom: -26px;
-  transform: translateX(-50%);
-  width: 70%; height: 18px;
-  border-radius: 50%;
-  background: rgba(50, 26, 0, 0.28);
-  filter: blur(9px);
+  inset: 0;
+  background: linear-gradient(115deg, #ffffff42, transparent 38%, #00000026);
 }
-
-/* ---- 落点 shop 槽 ---- */
-.shop-slot {
-  position: relative;
-  z-index: 2;
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  margin: 0 auto 8px;
-  flex-shrink: 0;
-  transition: transform 0.3s ease;
+.card-tag, .card-index {
+  position: absolute;
+  color: #fff;
+  font: 800 11px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.1em;
 }
-.shop-slot.receiving { transform: scale(1.08); }
-.shop-line { width: 34px; height: 1px; background: rgba(43, 28, 14, 0.42); }
-.shop-label { font-size: 9px; font-weight: 700; letter-spacing: 0.22em; color: rgba(43, 28, 14, 0.72); }
+.card-tag { left: 10px; bottom: 10px; padding: 6px 9px; border-radius: 999px; background: #1b1716ce; }
+.card-index { right: 10px; top: 10px; text-shadow: 0 1px 6px #000; }
+.preview-enter-active, .preview-leave-active {
+  transition: transform 240ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+.preview-enter-from { opacity: 0; transform: translateX(calc(var(--preview-direction) * var(--preview-offset))); }
+.preview-leave-to { opacity: 0; transform: translateX(calc(-1 * var(--preview-direction) * var(--preview-offset))); }
 
-.meta { text-align: center; flex-shrink: 0; margin-bottom: 10px; z-index: 2; position: relative; }
-.meta-type { display: block; font-size: 11px; letter-spacing: 0.1em; color: rgba(43, 28, 14, 0.78); font-weight: 700; }
-.meta-title { display: block; margin-top: 3px; font-size: 19px; font-weight: 800; color: #2b1c0e; }
-
-/* ---- 右侧竖排控制 ---- */
 .side-controls {
   position: absolute;
-  right: 14px;
-  top: 44%;
-  z-index: 4;
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
-}
-.round-ctrl {
-  position: relative;
-  width: 34px; height: 34px;
-  border-radius: 50%;
-  border: 1px solid rgba(43, 28, 14, 0.4);
-  background: rgba(255, 255, 255, 0.2);
-  color: #2b1c0e;
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  transition: transform 0.16s, background 0.2s;
-}
-.round-ctrl::after { content: ""; position: absolute; inset: -5px; } /* 44pt 热区 */
-.round-ctrl:active { transform: scale(0.9); }
-.round-ctrl svg { width: 16px; height: 16px; }
-.round-ctrl.center {
-  width: 42px; height: 42px;
-  background: #1c1c1e;
-  color: #fff;
-  border-color: #1c1c1e;
-}
-.round-ctrl.center svg { width: 19px; height: 19px; }
-.side-hint {
-  margin-top: 12px;
-  writing-mode: vertical-rl;
-  font-size: 8px;
-  letter-spacing: 0.16em;
-  line-height: 1.7;
-  color: rgba(43, 28, 14, 0.7);
-  font-weight: 700;
-  text-align: center;
+  right: 0;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transform: translateY(-50%);
 }
 
-/* ---- 底部主按钮 ---- */
-.draw-btn {
-  flex-shrink: 0;
-  width: 100%;
-  height: 50px;
-  border: none;
+.shop-slot {
+  width: clamp(86px, 32%, 126px);
+  height: 7px;
+  margin: 2px auto 17px;
   border-radius: 999px;
-  background: #1c1c1e;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-  font-family: inherit;
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), background 0.2s;
+  background: color-mix(in srgb, var(--accent) 70%, var(--ink));
+  box-shadow: inset 0 2px 3px #2d1b135c, 0 1px 0 #fffaefb3;
 }
-.draw-btn:active { transform: scale(0.97); }
-.draw-btn svg { width: 18px; height: 18px; }
+.meta { text-align: center; margin-bottom: 15px; }
+.meta-type { display: block; font-size: 12px; font-weight: 700; }
+.meta-title { display: block; margin-top: 4px; font-size: 22px; font-weight: 800; }
 
-/* ---- 开奖结果 ---- */
-.result-overlay {
+.draw-btn, .accept-btn {
+  min-height: 50px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff7e8;
+  font-weight: 700;
+  font-size: 15px;
+  transition: transform 150ms var(--ease-out);
+}
+.draw-btn svg { width: 18px; height: 18px; }
+.draw-btn:active, .accept-btn:active, .round-ctrl:active, .close-btn:active, .sound-btn:active { transform: scale(0.97); }
+
+.result-dialog {
   position: fixed;
   inset: 0;
-  z-index: 200;
-  background: rgba(35, 20, 6, 0.72);
-  display: flex; align-items: center; justify-content: center;
-  padding: 20px;
-  animation: fadeIn 0.28s ease-out;
-}
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-.result-card {
-  width: min(340px, 100%);
-  background: #f7ecd6;
+  width: min(360px, calc(100% - 36px));
+  max-width: none;
+  max-height: calc(100% - 36px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
   border-radius: 22px;
-  overflow: hidden;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
-  animation: resultPop 0.42s cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
+  background: #fbf1e1;
+  color: var(--ink);
+  box-shadow: 0 24px 60px #27130861;
 }
-@keyframes resultPop { from { transform: translateY(40px) scale(0.88); opacity: 0; } to { transform: none; opacity: 1; } }
-.result-img-wrap { position: relative; height: 230px; overflow: hidden; }
+.result-dialog[open] { animation: result-reveal 280ms var(--ease-out) both; }
+.result-dialog::backdrop { background: #241509ad; animation: fade-in 200ms ease-out both; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes result-reveal {
+  from { transform: translateY(16px) scale(0.96); opacity: 0; }
+}
+.result-img-wrap { position: relative; height: clamp(120px, 29vh, 240px); overflow: hidden; }
 .result-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .result-num {
-  position: absolute; right: 14px; top: 10px;
-  font-size: 42px; font-weight: 800; line-height: 1;
+  position: absolute;
+  right: 14px;
+  top: 10px;
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1;
   color: transparent;
-  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.9);
+  -webkit-text-stroke: 1.5px #ffffffe6;
 }
 .result-body { padding: 20px 22px 24px; text-align: center; }
-.result-type { font-size: 11px; letter-spacing: 0.12em; font-weight: 800; color: var(--accent, #a0523f); }
-.result-body h2 { margin: 8px 0 8px; font-size: 23px; font-weight: 800; color: #2b1c0e; }
-.result-body p { margin: 0 0 18px; font-size: 13px; line-height: 1.7; color: #6b533a; }
-.accept-btn {
-  width: 100%; height: 46px;
-  border: none; border-radius: 999px;
-  background: #1c1c1e; color: #fff;
-  font-size: 14px; font-weight: 700; font-family: inherit;
-  cursor: pointer;
+.result-type {
+  font-size: 12px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--result-accent) 68%, var(--ink));
 }
-.accept-btn:active { transform: scale(0.97); }
+.result-body h2 { margin: 8px 0; font-size: 23px; font-weight: 800; }
+.result-body p { margin: 0 0 18px; font-size: 14px; line-height: 1.6; }
 
-/* 更窄的手机：压缩标题与卡片，保留全部功能 */
-@media (max-width: 380px) {
-  .hero-copy { margin-top: 22px; }
-  .card-3d { width: 158px; }
-  .side-controls { right: 8px; }
-  .pill { padding: 6px 7px; font-size: 10px; }
+@media (max-width: 460px) {
+  .top-row { flex-wrap: wrap; }
+  .pills { order: 1; width: 100%; }
+  .pill { flex: 1; padding-inline: 5px; }
 }
 
-/* 门禁：减弱动态时保留淡入，去掉位移与 3D 行程 */
+@media (max-height: 640px) {
+  .hero-copy { margin-top: 14px; }
+  .hero-copy h1 { font-size: 32px; }
+  .hero-copy p { margin-top: 6px; }
+  .card-stage { padding-block: 12px; }
+  .card-3d { width: clamp(84px, calc((100vh - 260px) * 0.75), 156px); }
+  .ghost-num { font-size: clamp(112px, 30vh, 164px); }
+  .ghost-num span { translate: 0 -5%; }
+  .shop-slot { margin-bottom: 9px; }
+  .meta { margin-bottom: 10px; }
+  .meta-title { font-size: 18px; }
+}
+
+@media (orientation: landscape) and (max-height: 460px) and (min-width: 540px) {
+  .frame {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: auto 1fr auto auto;
+    column-gap: 20px;
+  }
+  .top-row { grid-column: 1 / -1; }
+  .hero-copy { grid-area: 2 / 1; align-self: center; margin-top: 0; }
+  .meta { grid-area: 3 / 1; text-align: left; }
+  .draw-btn { grid-area: 4 / 1; }
+  .card-stage { grid-area: 2 / 2 / 4; }
+  .card-3d { width: clamp(96px, 38vh, 144px); }
+  .shop-slot { grid-area: 4 / 2; align-self: start; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .card-travel { animation: fadeIn 0.3s ease-out both; }
-  .gacha-page, .card-3d, .draw-btn, .round-ctrl { transition: none; }
-  .result-card { animation: fadeIn 0.3s ease-out both; }
+  .gacha-page, .card-3d, .draw-btn, .accept-btn, .round-ctrl, .close-btn, .sound-btn { transition: none; }
+  .card-3d { transform: rotateZ(-5deg); }
+  .preview-enter-active, .preview-leave-active { transition: opacity 120ms ease-out; }
+  .preview-enter-from, .preview-leave-to { transform: none; }
+  .result-dialog[open] { animation: fade-in 140ms ease-out both; }
+  .draw-btn:active, .accept-btn:active, .round-ctrl:active, .close-btn:active, .sound-btn:active { transform: none; }
 }
 </style>

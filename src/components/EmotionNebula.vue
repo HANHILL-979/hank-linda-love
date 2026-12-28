@@ -146,8 +146,18 @@ const input = {
 let renderer, scene, camera, composer, bloomPass, particles, particleTexture
 let popupGroup, popups = [], explosions = []
 let clock, raycaster, rafId = null, ro = null
-let cooldownEnd = 0, lastHover = null
+let cooldownEnd = 0, lastHover = null, readingCard = null
 const camCurrent = { lon: 0, lat: 0, radius: 100 }
+const rayHits = []
+const cardPosition = new THREE.Vector3()
+const cardScale = new THREE.Vector3()
+const cameraDirection = new THREE.Vector3()
+const shake = new THREE.Vector3()
+const rotationAxis = new THREE.Vector3(0, 0, 1)
+const shakeQuat = new THREE.Quaternion()
+const cameraQuat = new THREE.Quaternion()
+const parentQuat = new THREE.Quaternion()
+const black = new THREE.Color(0x000000)
 
 // ---- 音频：合成音效 + 本地 BGM ----
 let audioCtx = null
@@ -276,11 +286,10 @@ function createTexture(text, subText, paletteIndex) {
 // ---- 星云布局（斐波那契球 + 波浪扰动） ----
 function initPopups() {
   if (!popupGroup) return
-  popupGroup.clear()
-  popups.forEach((m) => m.material.map?.dispose())
-  popups.length = 0
+  disposePopups()
 
   const geometry = new THREE.PlaneGeometry(3.6, 1.8)
+  const textures = new Map()
   const phiStep = Math.PI * (3 - Math.sqrt(5))
   for (let i = 0; i < params.count; i++) {
     let yBase = 1 - (i / (params.count - 1)) * 2
@@ -298,7 +307,12 @@ function initPopups() {
     const msg = MESSAGES[Math.floor(Math.random() * MESSAGES.length)]
     const subMsg = SUB_MESSAGES[Math.floor(Math.random() * SUB_MESSAGES.length)]
     const paletteId = Math.floor(Math.random() * PALETTES.length)
-    const tex = createTexture(msg, null, paletteId)
+    const key = JSON.stringify([paletteId, msg])
+    let tex = textures.get(key)
+    if (!tex) {
+      tex = createTexture(msg, null, paletteId)
+      textures.set(key, tex)
+    }
     const mesh = new THREE.Mesh(
       geometry,
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, color: 0xffffff })
@@ -323,6 +337,21 @@ function initPopups() {
     popupGroup.add(mesh)
     popups.push(mesh)
   }
+}
+
+function disposePopups() {
+  const textures = new Set()
+  for (const mesh of popups) {
+    textures.add(mesh.userData.originalTex)
+    if (mesh.userData.detailedTex) textures.add(mesh.userData.detailedTex)
+    mesh.material.dispose()
+  }
+  for (const texture of textures) texture.dispose()
+  popups[0]?.geometry.dispose()
+  popupGroup?.clear()
+  popups.length = 0
+  lastHover = null
+  readingCard = null
 }
 
 function createParticleTexture() {
@@ -407,6 +436,8 @@ function createExplosion(position, paletteId) {
 }
 
 function updateExplosions(dt) {
+  const friction = Math.pow(0.95, dt * 60)
+  const travel = 0.95 * (1 - friction) / (1 - 0.95)
   for (let i = explosions.length - 1; i >= 0; i--) {
     const exp = explosions[i]
     exp.age += dt
@@ -425,8 +456,8 @@ function updateExplosions(dt) {
     for (let j = 0; j < count; j++) {
       const idx = j * 3
       for (let a = 0; a < 3; a++) {
-        exp.velocities[idx + a] *= 0.95
-        arr[idx + a] += exp.velocities[idx + a]
+        arr[idx + a] += exp.velocities[idx + a] * travel
+        exp.velocities[idx + a] *= friction
       }
     }
     exp.mesh.geometry.attributes.position.needsUpdate = true
@@ -452,8 +483,8 @@ function init() {
   scene.fog = new THREE.FogExp2(0x02020a, 0.006)
   camera = new THREE.PerspectiveCamera(60, w / h, 0.1, 1000)
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
-  renderer.setSize(w, h)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.setSize(w, h)
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   stageRef.value.appendChild(renderer.domElement)
 
@@ -481,15 +512,15 @@ function init() {
 // ---- 主循环 ----
 function animate() {
   rafId = requestAnimationFrame(animate)
-  const time = clock.getElapsedTime()
   const dt = Math.min(0.05, clock.getDelta())
+  const time = clock.elapsedTime
   const nowMs = Date.now()
-
-  if (bloomPass) {
-    bloomPass.strength = params.bloomStrength
-    bloomPass.radius = params.bloomRadius
-    bloomPass.threshold = params.bloomThreshold
-  }
+  // 保留原来的 60Hz 动画节奏，同时在其他刷新率下使用同样的时间尺度。
+  const frameSteps = dt * 60
+  const cameraEase = 1 - Math.pow(0.93, frameSteps)
+  const zoomEase = 1 - Math.pow(0.88, frameSteps)
+  const cardEase = 1 - Math.pow(0.90, frameSteps)
+  const readingEase = 1 - Math.pow(0.85, frameSteps)
 
   const cooling = nowMs < cooldownEnd
   if (cooling) {
@@ -511,28 +542,31 @@ function animate() {
     input.lat = Math.sin(time * 0.1) * 0.2
     input.radius = 85
   } else if (!cooling && input.pinch === 0 && nowMs - lastInteractMs > 6000) {
-    input.lon += 0.0012
+    input.lon += 0.0012 * frameSteps
   }
-  camCurrent.lon += (input.lon - camCurrent.lon) * 0.05
-  camCurrent.lat += (input.lat - camCurrent.lat) * 0.05
-  camCurrent.radius += (input.radius - camCurrent.radius) * 0.1
+  camCurrent.lon += (input.lon - camCurrent.lon) * cameraEase
+  camCurrent.lat += (input.lat - camCurrent.lat) * cameraEase
+  camCurrent.radius += (input.radius - camCurrent.radius) * zoomEase
   const cx = camCurrent.radius * Math.cos(camCurrent.lat) * Math.sin(camCurrent.lon)
   const cy = camCurrent.radius * Math.sin(camCurrent.lat)
   const cz = camCurrent.radius * Math.cos(camCurrent.lat) * Math.cos(camCurrent.lon)
   camera.position.set(isNaN(cx) ? 0 : cx, isNaN(cy) ? 0 : cy, isNaN(cz) ? 85 : cz)
   camera.lookAt(0, 0, 0)
+  camera.updateMatrixWorld()
 
-  // 拾取
-  let hover = null
-  if (input.source !== 'none' && !cooling) {
+  // 卡片移向镜头时，继续跟踪同一张，避免指针因为卡片移动而反复脱离。
+  if (cooling || input.pinch <= params.pinchThreshold * 0.7) readingCard = null
+  let hover = readingCard
+  if (!hover && input.source !== 'none' && !cooling) {
     raycaster.setFromCamera(new THREE.Vector2(input.ndc.x, input.ndc.y), camera)
-    const hits = raycaster.intersectObjects(popups.filter((p) => !p.userData.isDissolved && !p.userData.isDissolving))
-    if (hits.length) hover = hits[0].object
+    rayHits.length = 0
+    raycaster.intersectObjects(popups, false, rayHits)
+    hover = rayHits.find(({ object }) => !object.userData.isDissolved && !object.userData.isDissolving)?.object ?? null
+    if (hover && input.pinch > params.pinchThreshold) readingCard = hover
   }
   if (hover && hover !== lastHover) playSound('hover')
   lastHover = hover
 
-  const reading = hover && input.pinch > params.pinchThreshold && !cooling
   let readingAny = false
 
   popups.forEach((mesh) => {
@@ -549,14 +583,14 @@ function animate() {
         mesh.material.map = data.originalTex
         mesh.material.color.setHex(0xffffff)
       } else {
-        mesh.material.opacity *= 0.9
+        mesh.material.opacity += (0 - mesh.material.opacity) * cardEase
       }
       return
     }
     if (data.isDissolving) {
-      mesh.scale.multiplyScalar(1.05)
-      mesh.material.opacity -= 0.05
-      mesh.material.color.lerp(new THREE.Color(0x000000), 0.1)
+      mesh.scale.multiplyScalar(Math.pow(1.05, frameSteps))
+      mesh.material.opacity = Math.max(0, mesh.material.opacity - 0.05 * frameSteps)
+      mesh.material.color.lerp(black, cardEase)
       if (mesh.material.opacity <= 0) data.isDissolved = true
       return
     }
@@ -578,7 +612,7 @@ function animate() {
       progress.value = Math.min(1, held / total)
       const warning = total * 0.66
 
-      let shake = new THREE.Vector3(0, 0, 0)
+      shake.set(0, 0, 0)
       let shakeRot = 0
       let glitch = 0
       if (held > warning && held < total) {
@@ -602,9 +636,8 @@ function animate() {
         cooldownEnd = Date.now() + params.cooldownTime
         statusText.value = '把这句话收好啦'
         progress.value = 0
-        const wp = new THREE.Vector3()
-        mesh.getWorldPosition(wp)
-        createExplosion(wp, data.paletteId)
+        mesh.getWorldPosition(cardPosition)
+        createExplosion(cardPosition, data.paletteId)
         shakeStyle.value = { transform: 'scale(1.02)' }
         setTimeout(() => (shakeStyle.value = {}), 100)
         return
@@ -615,16 +648,13 @@ function animate() {
       if (mesh.material.map !== data.detailedTex) mesh.material.map = data.detailedTex
       targetScaleY = targetScale * (350 / 256)
 
-      const camDir = new THREE.Vector3()
-      camera.getWorldDirection(camDir)
-      const targetWorld = camera.position.clone().add(camDir.multiplyScalar(25)).add(shake)
-      mesh.position.lerp(mesh.parent.worldToLocal(targetWorld), 0.15)
-      const targetQuat = camera.quaternion.clone()
-      const shakeQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), shakeRot)
-      targetQuat.multiply(shakeQ)
-      const parentQ = new THREE.Quaternion()
-      mesh.parent.getWorldQuaternion(parentQ)
-      mesh.quaternion.slerp(parentQ.invert().multiply(targetQuat), 0.15)
+      camera.getWorldDirection(cameraDirection)
+      cardPosition.copy(camera.position).addScaledVector(cameraDirection, 25).add(shake)
+      mesh.position.lerp(mesh.parent.worldToLocal(cardPosition), readingEase)
+      shakeQuat.setFromAxisAngle(rotationAxis, shakeRot)
+      cameraQuat.copy(camera.quaternion).multiply(shakeQuat)
+      mesh.parent.getWorldQuaternion(parentQuat)
+      mesh.quaternion.slerp(parentQuat.invert().multiply(cameraQuat), readingEase)
     } else {
       data.isReadingMode = false
       data.holdStartTime = 0
@@ -633,12 +663,13 @@ function animate() {
       const fx = Math.cos(time * data.speed + data.phase) * 0.3 * params.floatSpeed
       const fy = Math.sin(time * data.speed + data.phase) * 0.5 * params.floatSpeed
       const fz = Math.sin(time * data.speed * 0.8 + data.phase) * 0.3 * params.floatSpeed
-      mesh.position.lerp(data.basePos.clone().add(new THREE.Vector3(fx, fy, fz)), 0.1)
+      cardPosition.set(fx, fy, fz).add(data.basePos)
+      mesh.position.lerp(cardPosition, cardEase)
       mesh.lookAt(camera.position)
     }
 
-    mesh.scale.lerp(new THREE.Vector3(targetScale, targetScaleY, 1), 0.1)
-    mesh.material.opacity += (targetOpacity - mesh.material.opacity) * 0.1
+    mesh.scale.lerp(cardScale.set(targetScale, targetScaleY, 1), cardEase)
+    mesh.material.opacity += (targetOpacity - mesh.material.opacity) * cardEase
   })
 
   if (!readingAny) progress.value = 0
@@ -849,11 +880,7 @@ onBeforeUnmount(() => {
   stopGesture()
   bgm?.pause()
   bgm = null
-  popups.forEach((m) => {
-    m.material.map?.dispose()
-    m.material.detailedTex?.dispose()
-    m.material.dispose()
-  })
+  disposePopups()
   scene?.traverse((o) => {
     if (o.geometry) o.geometry.dispose?.()
   })
@@ -905,7 +932,7 @@ onBeforeUnmount(() => {
       <div class="hud-hint">每一张卡片，都是一句想对你说的话<br />拖动旋转 · 按住卡片阅读 · 手掌前后缩放 · 捏合读情话</div>
 
       <div class="hud-bar" :class="{ show: progress > 0 }">
-        <div class="hud-bar-fill" :style="{ width: progress * 100 + '%' }"></div>
+        <div class="hud-bar-fill" :style="{ transform: `scaleX(${progress})` }"></div>
       </div>
     </div>
 
@@ -1091,6 +1118,7 @@ onBeforeUnmount(() => {
 }
 .hud-bar-fill {
   height: 100%;
+  transform-origin: left center;
   background: var(--neb-accent, #00ffea);
   box-shadow: 0 0 10px var(--neb-accent, #00ffea);
 }
