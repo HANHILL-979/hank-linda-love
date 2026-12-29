@@ -430,7 +430,7 @@ onUnmounted(() => {
 
 <template>
   <div class="chat-room" :class="themeClass" :style="backgroundStyle" @click="activeTouch">
-    <!-- 顶栏（iOS 导航栏风格：左上返回列表，中间联系人，右侧胶囊切身份） -->
+    <!-- 顶栏（iOS 导航栏风格：左上返回列表，中间联系人，右侧胶囊打开账号菜单） -->
     <div class="top-bar" @touchstart="handleTopBarLongPress" @touchend="handleTouchEnd" @contextmenu.prevent>
       <button class="top-back" @click.stop="emit('leave')" aria-label="返回朋友圈">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -445,7 +445,7 @@ onUnmounted(() => {
           <span class="top-subtitle">iMessage</span>
         </div>
       </div>
-      <!-- 点击右上角胶囊切换身份 -->
+      <!-- 点击右上角胶囊打开账号菜单 -->
       <div class="top-chip" @click.stop="emit('switch-role')">{{ messages.length }} 条心跳</div>
     </div>
 

@@ -257,7 +257,9 @@ async function submitDiary() {
   try {
     let error
     if (isEditing.value && targetId.value) {
-      ;({ error } = await supabase.from('diaries').update(data).eq('id', targetId.value))
+      const { writer, author, ...editable } = data
+      // 双人可编辑共享日记内容，但保留原作者。
+      ;({ error } = await supabase.from('diaries').update(editable).eq('id', targetId.value))
     } else {
       ;({ error } = await supabase.from('diaries').insert([data]))
     }

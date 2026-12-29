@@ -1,9 +1,11 @@
 -- ============================================================
 -- hank-linda 情侣空间 · Supabase 完整初始化脚本
 -- 用法：新建 Supabase 项目后，在 Dashboard → SQL Editor 整段粘贴执行一次
--- 兼容：使用 if not exists，在已有旧库上重复执行也安全，不会删除数据
--- 说明：双人私密空间，所有表关闭 RLS（anon 可读写），图片以 dataURL 直存
+-- 执行前备份并阅读 SECURITY-SETUP.md；替换现有六张表的权限策略，不删除历史数据。
+-- 说明：仅两个管理员绑定的 Auth UUID 可访问；未绑定任何成员时默认禁止访问。
 -- ============================================================
+
+begin;
 
 -- 1. 聊天表（前端订阅 messages 的 INSERT 实时事件）
 create table if not exists public.messages (
@@ -25,6 +27,11 @@ create table if not exists public.diaries (
   images      jsonb default '[]'::jsonb,            -- 配图 dataURL 数组
   writer      text                                  -- user_a / user_b
 );
+-- 兼容旧表：CREATE TABLE IF NOT EXISTS 不会自动添加列。
+alter table public.diaries add column if not exists date_str text;
+alter table public.diaries add column if not exists images jsonb default '[]'::jsonb;
+alter table public.diaries add column if not exists writer text;
+alter table public.diaries add column if not exists author text;
 create index if not exists idx_diaries_date_str on public.diaries (date_str);
 
 -- 3. 朋友圈表
@@ -61,19 +68,98 @@ create table if not exists public.love_poke (
 );
 create index if not exists idx_love_poke_unread on public.love_poke (sender, is_read);
 
--- 6. 权限：关闭 RLS，开放 anon / authenticated 读写（双人私密空间）
-grant usage on schema public to anon, authenticated;
-alter table public.messages     disable row level security;
-alter table public.diaries      disable row level security;
-alter table public.moments      disable row level security;
-alter table public.couple_tasks disable row level security;
-alter table public.love_poke    disable row level security;
+-- 6. 仅两个管理员创建的账号：固定 user_a / user_b，不改历史记录中的身份值。
+-- 账号 UUID 从 Authentication → Users 获取，由项目所有者手工绑定。
+create table if not exists public.couple_members (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  profile_id text not null unique check (profile_id in ('user_a', 'user_b'))
+);
 
-grant all on public.messages     to anon, authenticated;
-grant all on public.diaries      to anon, authenticated;
-grant all on public.moments      to anon, authenticated;
-grant all on public.couple_tasks to anon, authenticated;
-grant all on public.love_poke    to anon, authenticated;
+-- 将这六张表的旧策略与 grants 替换为本项目的最小权限。
+-- 不影响其他表；没有已绑定成员时默认拒绝所有客户端。
+do $$
+declare
+  tbl text;
+  pol record;
+  cols text;
+  seq text;
+begin
+  foreach tbl in array array['couple_members','messages','diaries','moments','couple_tasks','love_poke']
+  loop
+    execute format('alter table public.%I enable row level security', tbl);
+    for pol in select policyname from pg_policies
+      where schemaname = 'public' and tablename = tbl
+    loop
+      execute format('drop policy %I on public.%I', pol.policyname, tbl);
+    end loop;
+    execute format('revoke all privileges on table public.%I from public, anon, authenticated', tbl);
+    select string_agg(quote_ident(column_name), ', ') into cols
+      from information_schema.columns where table_schema = 'public' and table_name = tbl;
+    execute format('revoke all privileges (%s) on table public.%I from public, anon, authenticated', cols, tbl);
+    if tbl <> 'couple_members' then
+      seq := pg_get_serial_sequence(format('public.%I', tbl), 'id');
+      if seq is not null then
+        execute format('revoke all privileges on sequence %s from public, anon, authenticated', seq);
+        execute format('grant usage on sequence %s to authenticated', seq);
+      end if;
+      execute format(
+        'create policy member_read on public.%I for select to authenticated using (exists (select 1 from public.couple_members m where m.user_id = (select auth.uid())))',
+        tbl
+      );
+    end if;
+  end loop;
+end $$;
+
+grant usage on schema public to authenticated;
+grant select on public.couple_members to authenticated;
+create policy read_own_membership on public.couple_members
+  for select to authenticated using (user_id = (select auth.uid()));
+-- 无 INSERT/UPDATE/DELETE grant；用户不能注册为成员或修改映射。
+
+grant select, delete on public.messages to authenticated;
+grant insert (sender, content) on public.messages to authenticated;
+create policy member_send on public.messages for insert to authenticated
+  with check (sender = (select profile_id from public.couple_members where user_id = (select auth.uid())));
+create policy member_delete on public.messages for delete to authenticated
+  using (exists (select 1 from public.couple_members where user_id = (select auth.uid())));
+
+grant select on public.diaries to authenticated;
+grant insert (author, mood, content, date_str, images, writer) on public.diaries to authenticated;
+grant update (mood, content, date_str, images) on public.diaries to authenticated;
+create policy member_write on public.diaries for insert to authenticated
+  with check (writer = (select profile_id from public.couple_members where user_id = (select auth.uid()))
+    and author = writer);
+-- 两位成员都可修改共享日记内容，但不能修改原作者/ID/创建时间。
+create policy member_edit on public.diaries for update to authenticated
+  using (exists (select 1 from public.couple_members where user_id = (select auth.uid())))
+  with check (exists (select 1 from public.couple_members where user_id = (select auth.uid())));
+
+grant select, delete on public.moments to authenticated;
+grant insert (content, images, sender, nickname, avatar, likes, comments, create_time) on public.moments to authenticated;
+grant update (likes, comments) on public.moments to authenticated;
+create policy member_post on public.moments for insert to authenticated
+  with check (sender = (select profile_id from public.couple_members where user_id = (select auth.uid()))
+    and nickname = case sender when 'user_a' then 'linda' when 'user_b' then 'hank' end);
+-- 保留跨账号点赞、评论和双方原有的共享删除功能。
+create policy member_react on public.moments for update to authenticated
+  using (exists (select 1 from public.couple_members where user_id = (select auth.uid())))
+  with check (exists (select 1 from public.couple_members where user_id = (select auth.uid())));
+create policy member_delete on public.moments for delete to authenticated
+  using (exists (select 1 from public.couple_members where user_id = (select auth.uid())));
+
+grant select on public.couple_tasks to authenticated;
+grant insert (task_id, title, image_url, create_time, writer) on public.couple_tasks to authenticated;
+create policy member_check_in on public.couple_tasks for insert to authenticated
+  with check (writer = (select profile_id from public.couple_members where user_id = (select auth.uid())));
+
+grant select on public.love_poke to authenticated;
+grant insert (sender, create_time, is_read) on public.love_poke to authenticated;
+grant update (is_read) on public.love_poke to authenticated;
+create policy member_poke on public.love_poke for insert to authenticated
+  with check (sender = (select profile_id from public.couple_members where user_id = (select auth.uid())) and not is_read);
+create policy recipient_read_poke on public.love_poke for update to authenticated
+  using (sender <> (select profile_id from public.couple_members where user_id = (select auth.uid())))
+  with check (sender <> (select profile_id from public.couple_members where user_id = (select auth.uid())) and is_read);
 
 -- 7. 把消息表加入 Realtime（聊天实时收发依赖此项，重复执行不会报错）
 do $$
@@ -87,3 +173,5 @@ begin
     alter publication supabase_realtime add table public.messages;
   end if;
 end $$;
+
+commit;

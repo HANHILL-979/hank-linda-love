@@ -1,6 +1,6 @@
 # HloveL · 双人私密空间（hank-linda-love）
 
-为两个人打造的轻量级私密移动端 Web App（PWA），包含朋友圈、私聊、心情日历、恋爱清单、心动盲盒、默契挑战、情绪星云、戳一戳等功能。Vue 3 + Vant 4 + Supabase + Cloudflare Workers Static Assets，零成本、数据私有。
+为两个人打造的轻量级私密移动端 Web App（PWA），包含朋友圈、私聊、心情日历、恋爱清单、心动盲盒、默契挑战、情绪星云、戳一戳等功能。Vue 3 + Vant 4 + Supabase + Cloudflare Workers Static Assets，零成本，目标是仅授权的两人可访问。此修复分支需要完成 [安全迁移](SECURITY-SETUP.md) 才会保护线上数据库。
 
 ## 1. 项目速览（对齐用）
 
@@ -13,7 +13,7 @@
 | 网页 / PWA 名称 | `HloveL`（`index.html`、`public/manifest.json`） |
 | 身份编号 | `user_a` = **linda**（女主角，头像 `/static/photo1.jpg`）；`user_b` = **hank**（男主角，头像 `/static/photo8.jpg`） |
 | 页面风格 | **我的页（MinePage）与朋友圈主页（MomentCircle）男女统一为 linda 同款治愈系布局**，仅名字、头像、主角标签、对方昵称、戳一戳次数按身份区分 |
-| 命名规范 | 全项目统一 `hank` / `linda`；旧姓名仅作为 URL 绑定别名保留在 `src/identity.js` |
+| 命名规范 | 全项目统一 `hank` / `linda`；旧姓名保留为历史数据显示别名；不再允许 URL 选择身份 |
 | 底部导航 | iPadOS 悬浮 Dock（`src/App.vue` 的 `.app-tabbar`，`position:absolute; left/right:12px; bottom:max(12px, safe-area)`）；进入「秘密基地」时 Dock 平滑收起、输入栏贴底 |
 | PWA 图标 | iMessage 风格绿色对话气泡：`icon-192.png` / `icon-512.png` / `icon-maskable-512.png` / `apple-touch-icon.png`，`theme_color #10b84a` |
 | 数据规模 / 额度 | 约 584 条、230KB；Cloudflare 静态请求免费，Supabase Free（0.5GB）用量约 0.05%、Spend cap 已开、账单 $0.00 |
@@ -39,12 +39,9 @@ npm run build   # 生产构建，输出到 dist/（上线前必跑）
 npm run preview -- --port 4173 --strictPort   # 本地预览打包产物
 ```
 
-双端身份测试（URL 参数首次绑定设备，绑定后参数自动从地址栏移除，持久化到 localStorage）：
+双端身份测试：先按 [SECURITY-SETUP.md](SECURITY-SETUP.md) 在隔离的测试项目中创建两个 Auth 账号、绑定对应的 `user_a` / `user_b`，然后通过邮箱密码分别登录。旧 `?user=linda` / `?user=hank` 链接不会再自动登录。点击「我的」个人卡片可退出并更换账号。
 
-- `http://localhost:5173/?user=linda` → `user_a`（女主角）
-- `http://localhost:5173/?user=hank` → `user_b`（男主角）
-
-旧姓名别名仍可绑定；清除浏览器 localStorage 可重置身份。常用存储键见第 7 节。
+本地开发请使用测试 Supabase 项目并同时设置 `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`（只使用项目公钥，绝不用 service role key）。不要拿真实数据测试权限。
 
 ---
 
@@ -165,10 +162,10 @@ curl -s "https://hank-linda-love.hankhills979.workers.dev/assets/<上面的文�
 | 私聊气泡 / 输入栏 / 顶栏返回 | `src/components/ChatRoom.vue` | `.right-bubble`、`.left-bubble`、`.im-footer`、`.top-back` |
 | 聊天背景与图片占位回填 | `src/components/ChatRoom.vue` | `DEFAULT_BG`、`rehydratePlaceholders()`、`compressImage(...,720,0.7)` |
 | 底部悬浮 Dock / 秘密基地隐藏 Dock | `src/App.vue` | `.app-tabbar`、`.dock-hidden`、`leaveChat()` |
-| 身份绑定与旧名兼容别名 | `src/identity.js` | `PROFILES` / `NAME_TO_ID` |
+| Auth 登录与身份映射 | `src/AuthGate.vue` / `src/identity.js` | 已验证账号的成员表映射、旧名展示兼容 |
 | 主题与身份联动 | `src/theme.js` | `user_gender_v2` |
 | Supabase 项目地址与 key | `src/supabase.js` | `SUPABASE_URL` / `SUPABASE_KEY` |
-| 换库后清旧缓存 | `src/utils/sync.js` | `MIGRATION_KEY`（当前 `hloveL_sync_version_v2`） |
+| 换库后清旧缓存 | `src/utils/sync.js` | `MIGRATION_KEY`（当前 `hloveL_sync_version_v3`） |
 | CDN 缓存策略 | `public/_headers` | 根路径 `must-revalidate`，`/assets/*` 一年强缓存 |
 | 忽略规则（PWA 图标别被忽略） | `.gitignore` | `/*.png` 仅根目录、`searched-images/` |
 | Supabase 建表 / 权限 / Realtime | `supabase-setup.sql` | 整段在 SQL Editor 执行 |
@@ -180,10 +177,10 @@ curl -s "https://hank-linda-love.hankhills979.workers.dev/assets/<上面的文�
 ### 6.1 初始化 / 换库步骤（SQL Editor 与 Table Editor）
 
 1. 新建 Supabase 项目（当前使用 `hank-linda`，URL `https://blrmumwafirwbkhywmew.supabase.co`）。
-2. **SQL Editor**：New query → 整段粘贴根目录 `supabase-setup.sql` → Run。脚本可重复执行（全部 `if not exists`），不会删数据。它完成：建 5 张表 + 索引、关闭 RLS、授权 `anon`/`authenticated`、把 `messages` 加入 `supabase_realtime` 发布。
+2. **SQL Editor**：New query → 整段粘贴根目录 `supabase-setup.sql` → Run。脚本可重复执行，不删除数据，但会替换六张指定表的权限策略。它建立成员映射、开启 RLS、撤销匿名权限、按功能授权两位已绑定成员，并保留消息的 Realtime 发布。请先备份、创建 Auth 账号并按 [安全迁移](SECURITY-SETUP.md) 完成配置；未绑定任何账号时默认拒绝访问。
 3. **Table Editor**：可查看表、手工增删改查测试数据（注意 `id` 为自增主键，无需手填；`create_time` 是毫秒时间戳）。
 4. **替换前端连接**：在 `src/supabase.js` 同时改 `SUPABASE_URL` 和 `SUPABASE_KEY`（新项目 Settings → API 里的 **publishable key**）。**只改 URL 不改 KEY 会 401，页面看起来像「还连着旧库」**。
-5. **清浏览器旧缓存**：把 `src/utils/sync.js` 的 `MIGRATION_KEY` 改一个新值（当前为 `hloveL_sync_version_v2`，下次换库可改成 `v3`），各设备打开时会自动清掉旧库的 localStorage 缓存并做一次全量同步。
+5. **清浏览器旧缓存**：把 `src/utils/sync.js` 的 `MIGRATION_KEY` 改一个新值（当前为 `hloveL_sync_version_v3`，换库或切换登录账号时重建缓存），各设备打开时会自动清掉旧库的 localStorage 缓存并做一次全量同步。
 6. 提交推送 → 等 Cloudflare 自动部署 → 用浏览器 Network 面板确认请求域名是新库，并检查 5 张表行数。
 
 ### 6.2 表结构（5 张表）
@@ -256,7 +253,7 @@ curl -s "https://hank-linda-love.hankhills979.workers.dev/assets/<上面的文�
 
 ### 6.3 权限、身份与时间字段约定
 
-- **RLS 全部关闭**，`anon` 与 `authenticated` 均 `grant all`：免登录读写，仅适合两人自用私密空间，不能直接用于公网多用户。
+- **RLS 已在本分支开启**：无匿名授权，且只有 `couple_members` 表由管理员绑定的两个 Auth UUID 可访问现有成员共享数据。前端身份由服务器映射决定，不相信 URL/localStorage。只有执行迁移并部署对应前端后，线上才受保护。
 - **身份统一**：`user_a`/`linda` 为女生，`user_b`/`hank` 为男生；数据库历史数据里的 `girl`/`gxc` 与 `boy`/`hqh` 已在迁移时归一化，前端 `nameOf()` 兼容旧值。
 - **时间字段两种**：`messages` / `diaries` 用 `created_at`（timestamptz），`moments` / `couple_tasks` / `love_poke` 用 `create_time`（毫秒 bigint）。增量拉取分别使用 `.gt('created_at', iso)` 与 `.gt('create_time', ms)`，勿混用。
 - **凭证**：publishable key 在 `src/supabase.js` 中，可安全暴露在前端；Service Role key **绝不写入前端或 Git**。
@@ -265,7 +262,7 @@ curl -s "https://hank-linda-love.hankhills979.workers.dev/assets/<上面的文�
 
 ## 7. 浏览器缓存与增量同步
 
-目标：首次全量拉取并缓存，之后只拉新增数据，避免每次打开都拉全库。入口 `src/main.js` 会先调用 `ensureMigratedSync()`（`src/utils/sync.js`）。
+目标：首次全量拉取并缓存，之后只拉新增数据，避免每次打开都拉全库。入口 `src/AuthGate.vue` 在 Auth 与成员权限校验后，才按已验证账号恢复云端缓存；退出账号时清除云端缓存。
 
 | localStorage 键 | 所属页面 | 缓存内容 | 增量条件 |
 | --- | --- | --- | --- |
@@ -273,9 +270,9 @@ curl -s "https://hank-linda-love.hankhills979.workers.dev/assets/<上面的文�
 | `moments_cache` / `moments_last_sync` | MomentCircle | 最多 200 条 | `.gt('create_time', lastSyncTime)`，首次 `.limit(200)` |
 | `diaries_cache` / `diaries_last_sync` | DiaryPage | 最多 300 条 | `.gt('created_at', lastSync)`，首次 `.limit(500)` |
 | `couple_tasks_cache` / `couple_tasks_last_sync` | RecordList | 最多 300 条 | `.gt('create_time', lastSync)`，首次 `.limit(500)` |
-| `hloveL_sync_version_v2` | 全局 | 迁移版本标记 | 当前值 `v2`；标记变化或首次启动时清除上表 7 个键，触发全量重建（v1→v2 曾用于清掉测试产生的黑色假图） |
+| `hloveL_sync_version_v3` / `hlovel_cache_owner` | 全局 | 迁移版本标记 / 缓存账号 | 首次升级、切换账号或退出时重建或清除云端数据缓存 |
 | `nebula_messages` / `nebula_sub_messages` / `nebula_copy_version` | 情绪星云 | 情话短句 / 长情话 / 版本标记 | `COPY_VERSION='love_v3'`，版本不符时一次性清除旧文案；用户在「编辑情话」里自定义的内容不会被覆盖 |
-| `my-space-identity` / `user_gender_v2` | 全局 | 身份 / 主题 | 不随迁移清除 |
+| `user_gender_v2` | 全局 | 主题 | 身份由服务器决定；旧 `my-space-identity` 已废弃 |
 | `custom_chat_bg` / `quiz_best_score` | 局部 | 壁纸 / 最高分 | 本机私有，不随迁移清除 |
 
 `messages` 同时有 Realtime INSERT 订阅与轮询（活跃 3s / 静默 15s）作为断线兜底；入库统一按 `id` + `create_time_sender` 去重合并，避免重复消息。
@@ -335,7 +332,7 @@ curl -s "https://hank-linda-love.hankhills979.workers.dev/assets/<上面的文�
 │   │   ├── image.js        # 选图/canvas 压缩/震动
 │   │   ├── birthday.js     # 生日弹层文案与触发
 │   │   └── time.js         # 时间戳解析与格式化
-│   ├── identity.js         # 身份绑定（URL 参数 → LocalStorage）
+│   ├── identity.js         # 显示身份（从已验证成员映射取得）
 │   ├── theme.js            # 双主题状态（随身份联动）
 │   ├── supabase.js         # Supabase 客户端单例（当前新库 URL + publishable key）
 │   ├── App.vue             # 首页主题入口 + 三 Tab + 子页路由 + 悬浮 Dock + 生日弹层 + 未读红点
@@ -357,7 +354,7 @@ curl -s "https://hank-linda-love.hankhills979.workers.dev/assets/<上面的文�
 | 推了代码但页面没变 | 先看 Cloudflare 构建记录是否 Ready，再按第 3 节命令核对线上 JS 文件名与文案；手机强制刷新或换无痕窗口排查 localStorage 缓存 |
 | 网站显示的还是旧库内容 | 检查 `src/supabase.js` 的 URL 和 KEY 是否**同时**为新项目；再改 `src/utils/sync.js` 的 `MIGRATION_KEY` 清旧缓存 |
 | 请求新库返回 401 | 只换了 URL 没换 publishable key |
-| 新建表报 `permission denied` | 在 SQL Editor 执行 `supabase-setup.sql`（关闭 RLS + grant all） |
+| 新建表报 `permission denied` | 按 [安全迁移](SECURITY-SETUP.md) 检查成员绑定与 RLS，勿关闭 RLS 或授予 anon 权限 |
 | 私聊收不到实时消息 | 确认 `messages` 已加入 `supabase_realtime` 发布；轮询仍可兜底 |
 | push 到 GitHub 不触发 Cloudflare 构建 | GitHub App「Cloudflare Workers and Pages」未授权本仓库，或 Cloudflare 构建连接断开 |
 | Cloudflare 构建报要求 Vite ≥ 6 | 保持 `vite@^6.4.6` |

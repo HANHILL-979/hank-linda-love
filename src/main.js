@@ -1,9 +1,6 @@
 import { createApp } from 'vue'
-import App from './App.vue'
+import AuthGate from './AuthGate.vue'
 // Vant 全局样式（覆盖 showToast 等函数式组件的样式引入）
 import 'vant/lib/index.css'
 import './assets/global.css'
-import { ensureMigratedSync } from './utils/sync'
-
-ensureMigratedSync()
-createApp(App).mount('#app')
+createApp(AuthGate).mount('#app')

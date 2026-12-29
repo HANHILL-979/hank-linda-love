@@ -1,8 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, defineAsyncComponent, watch, nextTick } from 'vue'
-import { showToast } from 'vant'
 import { supabase } from './supabase'
-import { identity, identityProfiles, identityNames } from './identity'
+import { displayName } from './identity'
 import { theme, setTheme } from './theme'
 import { getShowBirthdayCake } from './utils/birthday'
 import ChatRoom from './components/ChatRoom.vue'
@@ -23,22 +22,20 @@ const showBirthdayCake = getShowBirthdayCake()
 const activeTab = ref(0) // 0 朋友圈 / 1 秘密基地 / 2 我的
 const showHome = ref(false) // 不再默认显示入口首页，启动直接进朋友圈 Tab
 const activePage = ref(null) // 子页：diary / record / gacha / quiz / nebula
+const emit = defineEmits(['sign-out'])
 const showSwitch = ref(false)
 const chatUnread = ref(0)
 let gachaTrigger = null
 
 const themeClass = computed(() => (theme.value === 'male' ? 'theme-male' : 'theme-female'))
 
-// ---- 身份切换（复刻 Linda1 switchRole：身份与主题联动，无需刷新） ----
-function switchIdentity(action) {
-  showSwitch.value = false
-  if (!action || action.value === identity.value) return
-  identity.value = action.value // 主题由 theme.js 的 watch 自动跟随
-  showToast('身份切换成功')
-}
-
+// ---- 账号菜单：更换身份必须退出并登录另一授权账号 ----
 function openSwitch() {
   showSwitch.value = true
+}
+function signOut() {
+  showSwitch.value = false
+  emit('sign-out')
 }
 
 // 秘密基地为沉浸式聊天页：左上返回即可回到朋友圈并唤回 Dock
@@ -207,15 +204,13 @@ onUnmounted(() => {
       <EmotionNebula v-if="activePage === 'nebula'" @close="closePage" />
     </transition>
 
-    <!-- 身份切换弹窗（主题跟随身份联动） -->
+    <!-- 账号菜单：不允许本地切换身份 -->
     <van-action-sheet
       v-model:show="showSwitch"
-      :actions="[
-        { name: `${identityProfiles.user_a.avatar} 我是${identityNames.user_a}`, value: 'user_a' },
-        { name: `${identityProfiles.user_b.avatar} 我是${identityNames.user_b}`, value: 'user_b' },
-      ]"
+      :title="`当前账号：${displayName}`"
+      :actions="[{ name: '退出登录 / 更换账号', color: '#e5484d' }]"
       cancel-text="取消"
-      @select="switchIdentity"
+      @select="signOut"
     />
 
     <!-- 生日蛋糕全屏特效 -->
