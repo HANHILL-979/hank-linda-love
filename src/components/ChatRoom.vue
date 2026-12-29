@@ -15,20 +15,6 @@ const messages = ref([])
 const input = ref('')
 const sending = ref(false)
 const listRef = ref(null)
-const pendingText = ref('')
-const awayFromBottom = ref(false)
-const unseen = ref(0)
-function onListScroll() {
-  const el = listRef.value
-  if (!el) return
-  awayFromBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight > 90
-  if (!awayFromBottom.value) unseen.value = 0
-  if (el.scrollTop < 45 && messages.value.length) getMoreHistory()
-}
-function received(n) {
-  if (awayFromBottom.value || isLoadingHistory.value) unseen.value += n
-  else scrollToBottom()
-}
 const chatBg = ref('')
 const isLoadingHistory = ref(false)
 const isHistoryOver = ref(false)
@@ -51,12 +37,8 @@ const backgroundStyle = computed(() => {
   return { backgroundImage: `url(${bg})` }
 })
 
-const petTag = /^「(?:小智|小橘·小智)」/
-function isPet(msg) {
-  return msg.sender === 'user_b' && petTag.test(msg.content || '')
-}
 function isSelf(msg) {
-  return !isPet(msg) && msg.sender === identity.value
+  return msg.sender === identity.value
 }
 
 // 消息归一化：统一 create_time 毫秒 + HH:MM 显示时间
@@ -67,18 +49,16 @@ function normalizeMessage(item = {}) {
 }
 
 function scrollToBottom() {
-  unseen.value = 0
-  awayFromBottom.value = false
   nextTick(() => {
     setTimeout(() => {
-      if (listRef.value && !awayFromBottom.value) listRef.value.scrollTop = listRef.value.scrollHeight
+      if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight
     }, 60)
   })
 }
 
 // iOS 键盘弹起时视口高度变化，自动触底
 function onViewportResize() {
-  if (!awayFromBottom.value) scrollToBottom()
+  scrollToBottom()
 }
 
 function activeTouch() {
@@ -165,7 +145,7 @@ async function fetchNewMessages() {
       if (realNewMsgs.length > 0) {
         messages.value = [...messages.value, ...realNewMsgs].sort((a, b) => a.create_time - b.create_time)
         saveToLocal()
-        received(realNewMsgs.length)
+        scrollToBottom()
         activeTouch()
       }
     }
@@ -197,29 +177,28 @@ async function rehydratePlaceholders() {
 }
 
 // ---- 上滑加载历史（每页 20 条） ----
-async function getMoreHistory(force = false) {
+async function getMoreHistory() {
   if (isLoadingHistory.value || isHistoryOver.value || messages.value.length === 0) return
   const el = listRef.value
-  if (!el || (!force && el.scrollTop > 45)) return
+  if (!el || el.scrollTop > 40) return
   isLoadingHistory.value = true
   try {
     const oldestTime = messages.value[0].create_time
     const { data, error } = await supabase
       .from('messages')
       .select('*')
-      .lt('created_at', messages.value[0].created_at || new Date(oldestTime).toISOString())
+      .lt('created_at', new Date(oldestTime).toISOString())
       .order('created_at', { ascending: false })
       .limit(20)
     if (error) throw error
     const oldData = (data || []).map(normalizeMessage).reverse()
     if (oldData.length > 0) {
       const prevHeight = el.scrollHeight
-      const prevTop = el.scrollTop
       messages.value = [...oldData, ...messages.value].sort((a, b) => a.create_time - b.create_time)
       saveToLocal()
       // 保持视口停留在原位置
       nextTick(() => {
-        el.scrollTop = prevTop + el.scrollHeight - prevHeight
+        el.scrollTop = el.scrollHeight - prevHeight
       })
     } else {
       isHistoryOver.value = true
@@ -235,9 +214,10 @@ async function getMoreHistory(force = false) {
 function handleInsert(payload) {
   const msg = normalizeMessage(payload.new)
   if (messages.value.some((m) => m.id === msg.id)) return
+  if (msg.sender === identity.value) return // 自己的乐观插入已在本地
   messages.value.push(msg)
   saveToLocal()
-  received(1)
+  scrollToBottom()
   activeTouch()
 }
 
@@ -277,21 +257,16 @@ function appendMessage(raw) {
 // ---- 发送文本 ----
 async function doSend(content) {
   sending.value = true
-  pendingText.value = content
-  scrollToBottom()
-  try {
-    const { data, error } = await supabase.from('messages').insert([{ sender: identity.value, content }]).select()
-    if (error) throw error
-    failedContent.value = ''
-    if (data?.[0]) appendMessage(data[0])
-    if (input.value.trim() === content) input.value = ''
-  } catch {
+  const { data, error } = await supabase.from('messages').insert([{ sender: identity.value, content }]).select()
+  if (error) {
     failedContent.value = content
     showToast('发送失败，请重试')
-  } finally {
-    pendingText.value = ''
-    sending.value = false
+  } else {
+    failedContent.value = ''
+    if (data && data[0]) appendMessage(data[0])
+    input.value = ''
   }
+  sending.value = false
 }
 
 async function send() {
@@ -467,7 +442,7 @@ onUnmounted(() => {
         <img class="top-avatar" :src="identityProfiles[identity]?.img" alt="" />
         <div class="top-text">
           <span class="top-title">秘密基地</span>
-          <span class="top-subtitle">hank · linda · 小橘</span>
+          <span class="top-subtitle">iMessage</span>
         </div>
       </div>
       <!-- 点击右上角胶囊切换身份 -->
@@ -475,28 +450,25 @@ onUnmounted(() => {
     </div>
 
     <!-- 消息列表 -->
-    <div ref="listRef" class="chat-list" @scroll="onListScroll">
-      <div class="loading-tip">
-        <button v-if="messages.length && !isHistoryOver" class="glass-tag" :disabled="isLoadingHistory" @click="getMoreHistory(true)">
-          <i v-if="isLoadingHistory" class="wait-ring"></i>{{ isLoadingHistory ? '加载中' : '查看更早消息' }}
-        </button>
-        <span v-else-if="isHistoryOver" class="glass-tag">已到最早消息</span>
+    <div ref="listRef" class="chat-list" @scroll="getMoreHistory">
+      <div v-if="isLoadingHistory" class="loading-tip">
+        <span class="glass-tag">正在寻找回忆...</span>
       </div>
 
       <div
         v-for="item in messages"
         :key="item.id || item.create_time"
         class="message-row"
-        :class="{ self: isSelf(item), pet: isPet(item) }"
+        :class="{ self: isSelf(item) }"
         @touchstart="handleTouchStart(item)"
         @touchend="handleTouchEnd"
         @touchcancel="handleTouchEnd"
         @contextmenu.prevent
       >
-        <img v-if="!isSelf(item)" class="avatar left-avatar" :src="isPet(item) ? '/hank-pet.gif' : identityProfiles[item.sender]?.img" alt="" />
+        <img v-if="!isSelf(item)" class="avatar left-avatar" :src="identityProfiles[item.sender]?.img" alt="" />
 
         <div class="content-box">
-          <span v-if="!isSelf(item)" class="nickname">{{ isPet(item) ? '小橘 · 小智' : nameOf(item.sender) }}</span>
+          <span v-if="!isSelf(item)" class="nickname">{{ nameOf(item.sender) }}</span>
 
           <img
             v-if="isImageContent(item.content)"
@@ -506,7 +478,7 @@ onUnmounted(() => {
             @click.stop="previewImg(item.content)"
           />
           <div v-else class="bubble text-bubble" :class="isSelf(item) ? 'right-bubble' : 'left-bubble'">
-            <span class="bubble-text">{{ isPet(item) ? item.content.replace(petTag, '') : item.content }}</span>
+            <span class="bubble-text">{{ item.content }}</span>
             <span class="bubble-time">{{ item.time }}</span>
           </div>
         </div>
@@ -514,14 +486,9 @@ onUnmounted(() => {
         <img v-if="isSelf(item)" class="avatar right-avatar" :src="identityProfiles[item.sender]?.img" alt="" />
       </div>
 
-      <div v-if="pendingText" class="message-row self pending" role="status" aria-label="正在发送">
-        <i class="wait-ring"></i><div class="bubble right-bubble">{{ pendingText }}</div>
-        <img class="avatar right-avatar" :src="identityProfiles[identity]?.img" alt="" />
-      </div>
       <div class="bottom-spacer"></div>
     </div>
 
-    <button v-if="awayFromBottom" class="jump" @click="scrollToBottom">{{ unseen ? unseen + ' 条新消息' : '回到最新' }} ↓</button>
     <!-- 发送失败重试条 -->
     <div v-if="failedContent" class="retry-bar">
       <span class="retry-text">「{{ failedContent }}」发送失败</span>
@@ -548,7 +515,7 @@ onUnmounted(() => {
       <input
         v-model="input"
         class="input-box"
-        placeholder="发消息…"
+        placeholder="iMessage"
         maxlength="500"
         enterkeyhint="send"
         @keyup.enter="send"
@@ -651,7 +618,6 @@ onUnmounted(() => {
   flex: 1;
   padding: 8px 14px 16px;
   overflow-y: auto;
-  overflow-anchor: none;
   -webkit-overflow-scrolling: touch;
   width: 100%;
   position: relative;
@@ -689,17 +655,7 @@ onUnmounted(() => {
 .self .content-box { align-items: flex-end; }
 .nickname { font-size: 11px; margin-bottom: 5px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); margin-left: 4px; margin-right: 4px; color: rgba(255, 255, 255, 0.95); }
 
-/* 左侧为伙伴，右侧为当前身份 */
-.wait-ring { display:inline-block;width:15px;height:15px;border:2px solid #ffffff80;border-top-color:#fff;border-radius:50%;animation:turn .75s linear infinite;margin-right:8px;vertical-align:middle;flex-shrink:0 }
-@keyframes turn { to { transform:rotate(360deg) } }
-.pending .bubble { max-width:68%;opacity:.88 }
-.pending .wait-ring { align-self:center;background:#23463444 }
-.jump { position:absolute;bottom:calc(85px + env(safe-area-inset-bottom));right:14px;z-index:6;background:white;color:#146e43;border:0;border-radius:18px;padding:9px 15px;box-shadow:0 2px 10px #0002 }
-.chat-list .message-row { align-items:flex-start }
-.message-row:not(.self) .avatar { margin-top:20px }
-.bubble::before { content:'';position:absolute;top:13px;width:9px;height:9px;background:inherit;transform:rotate(45deg) }
-.left-bubble::before { left:-4px }
-.right-bubble::before { right:-4px }
+/* iMessage 风格气泡：自己 iOS 蓝、对方 systemGray6 灰；融化角模拟原生小尾巴 */
 .bubble {
   padding: 10px 14px;
   font-size: 16px;
@@ -710,9 +666,19 @@ onUnmounted(() => {
 }
 .bubble-text { display: block; white-space: pre-wrap; }
 .bubble-time { display: block; margin-top: 6px; font-size: 10px; text-align: right; }
-.left-bubble,.right-bubble { border-radius:9px;box-shadow:0 1px 3px #0001;color:#14221b }
-.left-bubble { background:#fff }
-.right-bubble { background:#95ec69 }
+.left-bubble {
+  background: #e9e9eb;
+  color: #1c1c1e;
+  border-radius: 20px 20px 20px 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.right-bubble {
+  /* 天蓝色气泡：清爽 sky blue，深色文字保证 5:1 以上对比可读；灰色气泡不变 */
+  background: linear-gradient(160deg, #5cc4fa 0%, #2f9fe9 100%);
+  color: #08324d;
+  border-radius: 20px 20px 6px 20px;
+  box-shadow: 0 1px 2px rgba(16, 120, 190, 0.28);
+}
 .left-bubble .bubble-time { color: rgba(28, 28, 30, 0.45); }
 .right-bubble .bubble-time { color: rgba(8, 50, 77, 0.55); }
 
@@ -816,7 +782,4 @@ onUnmounted(() => {
 /* 门禁 03：发送按钮同样扩张到 44×44 热区 */
 .send-btn::after { content: ""; position: absolute; inset: -4px; }
 .send-svg { width: 20px; height: 20px; display: block; }
-.message-row.pet .left-avatar { image-rendering: pixelated; background: #101932; object-fit: contain; }
-.message-row.pet .left-bubble { background: #fff; color: #172138; text-shadow: none; }
-.message-row.pet .bubble-time { color: #526378; }
 </style>
